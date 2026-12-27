@@ -288,13 +288,14 @@ export async function handleStripeEvent(event, deps) {
           allBookings[metadata.date] = { name: metadata.name, email, package: metadata.package, slot: metadata.slot || "", location: metadata.location || "", paidAt: now, reminded: false, pi: paymentIntent, notified: false };
           return allBookings;
         });
-        if (paymentIntent && !clash) await store.setJSON(`pay:${paymentIntent}`, { date: metadata.date, at: now }).catch(() => {}); // a clash is recorded only once its refund and emails are done
+        // If this fails, Stripe must send the notice again, or a later copy could bring back a cancelled booking.
+        if (paymentIntent && !clash) await store.setJSON(`pay:${paymentIntent}`, { date: metadata.date, at: now }); // a clash is recorded only once its refund and emails are done
       }
       if (clash) {
         const ok = session.payment_intent && env.STRIPE_SECRET_KEY ? await refundIntent(fetchOf(deps), env, session.payment_intent) : false;
         await sendEmail(deps, { to: env.CONTACT_TO, subject: `Double booking prevented: ${metadata.date}`, text: `${metadata.name} <${email}> paid a deposit for ${metadata.date}, but another client already holds that date.\n${ok ? "Their payment was refunded automatically." : "REFUND THEM in the Stripe dashboard: the automatic refund did not go through."}` });
         await sendEmail(deps, { to: email, subject: "Your date was just taken", text: `Hi ${metadata.name},\n\nSomeone else booked ${metadata.date} at the same moment, so your deposit is being refunded in full. Please pick another date.\n\n${sign()}` });
-        if (paymentIntent) await store.setJSON(`pay:${paymentIntent}`, { date: metadata.date, at: now, clash: true }).catch(() => {});
+        if (paymentIntent) await store.setJSON(`pay:${paymentIntent}`, { date: metadata.date, at: now, clash: true });
         await store.setJSON(`event:${event.id}`, { at: now });
         return { handled: event.type, clash: true };
       }

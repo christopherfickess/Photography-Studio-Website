@@ -226,3 +226,16 @@ const paidEvent = (id, pi, date, email = "a@x.co") => ({ id, type: "checkout.ses
   assert.deepEqual((await store.get("holds")) || {}, {}, "and no hold");
   ok("date taken during the travel lookup is refused before Stripe");
 }
+
+// the record that a payment was seen can't be stored: Stripe is asked to try again, and the retry finishes the booking once
+{
+  const store = blobs(); mails.length = 0;
+  const d = "2026-12-19";
+  const broken = { ...store, setJSON: async (key, ...rest) => { if (key.startsWith("pay:")) throw new Error("storage is down"); return store.setJSON(key, ...rest); } };
+  await assert.rejects(handleStripeEvent(paidEvent("w1", "pi_w", d), deps(broken)), /storage is down/);
+  assert.equal(await store.get("event:w1"), null, "the notice is not marked as done");
+  await handleStripeEvent(paidEvent("w1", "pi_w", d), deps(store));
+  assert.deepEqual(await store.get("booked"), [d]); assert.ok(await store.get("pay:pi_w"));
+  assert.equal(mails.filter((m) => m.to[0] === "a@x.co").length, 1, "one confirmation");
+  ok("a payment record that can't be stored is retried, not lost");
+}
