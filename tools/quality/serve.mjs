@@ -1,5 +1,4 @@
-// Serves dist/ (what gets published) with the site's real security headers, for the checks.
-// `npm run dev` passes public instead, so edits to scripts and styles show without a new build.
+// Serves public/ with the site's real security headers, for `npm run dev` and the checks.
 import { createServer } from "node:http";
 import { createSecureServer } from "node:http2";
 import { execFileSync } from "node:child_process";
@@ -7,7 +6,7 @@ import { readFileSync, existsSync, statSync } from "node:fs";
 import { join, extname, resolve } from "node:path";
 import { gzipSync } from "node:zlib";
 import { apiAnswer } from "./site.mjs";
-const ROOT = resolve(process.argv[2] || process.env.SITE_ROOT || "dist");
+const ROOT = resolve(process.argv[2] || process.env.SITE_ROOT || "public");
 const PORT = Number(process.env.PORT || 4489);
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".woff2": "font/woff2", ".json": "application/json", ".xml": "application/xml", ".txt": "text/plain" };
 const headers = {};

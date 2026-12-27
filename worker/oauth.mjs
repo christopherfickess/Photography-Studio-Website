@@ -1,4 +1,4 @@
-// GitHub sign-in for the content editor (Decap CMS), so it does not depend on Netlify's sign-in service.
+// GitHub sign-in for the content editor (Decap CMS), through this site's own /api/oauth addresses.
 // Flow: the editor opens /api/oauth/auth in a popup -> GitHub -> /api/oauth/callback, which hands the
 // token back to the editor window with postMessage. Only people with write access to the repository
 // can save anything, because the token is theirs.

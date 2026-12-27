@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { catalog } from "../../netlify/functions/lib/catalog.mjs";
+import { catalog } from "../../worker/catalog.mjs";
 
 // These tests check the booking LOGIC, so they run against fixed rules and prices instead of whatever the
 // current client's content says. Without this, a client with different prices or closed days would "break" them.
@@ -8,7 +8,7 @@ catalog.printSizes = { "12x18": 95, "16x20": 140, "24x36": 260, "30x40": 380 };
 Object.assign(catalog.booking, { minLeadDays: 7, closedWeekdays: [], blockedDates: [], refundFullDays: 14, slots: ["Morning", "Afternoon", "Golden hour"] });
 catalog.business = { ...catalog.business, name: "Test Studio" };
 import { createHmac } from "node:crypto";
-import { reportError, sendEmail, emailHtml, calendarInvite, manageToken, manageView, manageAct, handleRefund, sameOrigin, limited, MAX_OPEN_HOLDS, handleRequest, sendReminders, exportData, alertOwner, availability, createCheckout, verifySignature, handleStripeEvent, collect, stats, tokenOk, dayProblem } from "../../netlify/functions/lib/studio.mjs";
+import { reportError, sendEmail, emailHtml, calendarInvite, manageToken, manageView, manageAct, handleRefund, sameOrigin, MAX_OPEN_HOLDS, handleRequest, sendReminders, exportData, alertOwner, availability, createCheckout, verifySignature, handleStripeEvent, collect, stats, tokenOk, dayProblem } from "../../worker/studio.mjs";
 
 const memStore = () => { const m = new Map(); return { get: async (k) => (m.has(k) ? structuredClone(m.get(k)) : null), setJSON: async (k, v) => void m.set(k, structuredClone(v)) }; };
 const NOW = Date.parse("2026-11-06T12:00:00Z");
@@ -17,7 +17,7 @@ const fetchMock = async (url, opt) => {
   if (url.includes("stripe")) return { ok: true, json: async () => ({ id: "cs_1", url: "https://pay.test/cs_1" }), _body: opt.body };
   sent.push(JSON.parse(opt.body)); return { ok: true };
 };
-const env = { STRIPE_SECRET_KEY: "sk_test", RESEND_API_KEY: "re", EMAIL_FROM: "a@b.co", OWNER_EMAIL: "o@b.co", STATS_TOKEN: "x".repeat(20) };
+const env = { STRIPE_SECRET_KEY: "sk_test", RESEND_API_KEY: "re", BOOKINGS_FROM: "a@b.co", CONTACT_TO: "o@b.co", STATS_TOKEN: "x".repeat(20), CONTACT_EMAIL: { send: async (mail) => void sent.push({ ...mail, to: [mail.to], reply_to: mail.replyTo }) }, CONTACT_FROM: "site@b.co", RESEND_URL: "https://api.resend.com/emails", STRIPE_URL: "https://api.stripe.com/v1" };
 const deps = (store) => ({ store, env, fetch: fetchMock, now: NOW, origin: "https://s.test" });
 let n = 0; const ok = (name) => console.log("ok", ++n, name);
 
@@ -45,8 +45,6 @@ r = await createCheckout({ ...good, email: "late@x.co", date: "2026-12-28" }, de
 const fakeReq = (o) => ({ url: "https://s.test/api/x", headers: { get: (h) => (h === "origin" ? o : null) } });
 assert.equal(sameOrigin(fakeReq("https://s.test")), true); assert.equal(sameOrigin(fakeReq(null)), true); assert.equal(sameOrigin(fakeReq("https://evil.test")), false); ok("origin check");
 const rl = memStore(); let over = false;
-for (let i = 0; i < 4; i++) over = await limited(rl, "a", 3, 60000, NOW);
-assert.equal(over, true); assert.equal(await limited(rl, "b", 3, 60000, NOW), false); ok("rate limit per key");
 
 // a hold expires
 assert.equal(dayProblem("2026-12-01", NOW + 40 * 60 * 1000, { booked: [], blocked: [], held: [] }), null); ok("expired hold frees date");
@@ -68,11 +66,11 @@ assert.equal(verifySignature(raw, `t=${t},v1=${v1}`, "", t), false); ok("no secr
 
 // counts
 const req = (h = {}) => new Request("https://s.test/api/collect", { headers: { "user-agent": "Mozilla/5.0", ...h } });
-await collect(req(), { path: "/Photography-Studio/?x=1", ref: "https://google.com/q" }, { store, now: NOW });
+await collect(req(), { path: "/?x=1", ref: "https://google.com/q" }, { store, now: NOW });
 await collect(req({ dnt: "1" }), { path: "/a" }, { store, now: NOW });
 await collect(req({ "user-agent": "Googlebot" }), { path: "/a" }, { store, now: NOW });
 const s = await stats(2, { store, now: NOW });
-assert.equal(s.totalViews, 1); assert.deepEqual(s.topPages, { "/Photography-Studio/": 1 }); assert.deepEqual(s.topReferrers, { "google.com": 1 }); ok("counts respect DNT and bots, strip queries");
+assert.equal(s.totalViews, 1); assert.deepEqual(s.topPages, { "/": 1 }); assert.deepEqual(s.topReferrers, { "google.com": 1 }); ok("counts respect DNT and bots, strip queries");
 assert.equal(tokenOk(new Request("https://s.test", { headers: { authorization: "Bearer " + "x".repeat(20) } }), env), true);
 assert.equal(tokenOk(new Request("https://s.test", { headers: { authorization: "Bearer wrong" } }), env), false);
 assert.equal(tokenOk(new Request("https://s.test"), { STATS_TOKEN: "" }), false); ok("stats token");
@@ -86,8 +84,8 @@ assert.deepEqual((await sendReminders({ store, env, fetch: fetchMock, now: DEC }
 assert.deepEqual((await sendReminders({ store, env, fetch: fetchMock, now: DEC })).sent, []); assert.equal(sent.length, 1); ok("reminder sent only once");
 assert.equal((await exportData({ store })).booked[0], "2026-12-01"); ok("export includes booked dates");
 sent.length = 0; await alertOwner({ env, fetch: fetchMock }, "x failed", new Error("boom")); assert.equal(sent[0].to[0], "o@b.co"); assert.match(sent[0].text, /boom/); ok("owner alert");
-const failing = async () => { throw new Error("network down"); };
-await alertOwner({ env, fetch: failing }, "x failed", new Error("boom")); ok("alert never throws");
+const failing = { send: async () => { throw new Error("network down"); } };
+await alertOwner({ env: { ...env, CONTACT_EMAIL: failing }, fetch: fetchMock }, "x failed", new Error("boom")); ok("alert never throws");
 
 // plain request form
 sent.length = 0;
@@ -105,7 +103,7 @@ rq = await handleRequest({ name: "", email: "bad", message: "" }, { store, env, 
     if (url.includes("osrm")) return j({ routes: [{ distance: 105 * 1609.344, duration: 1.7 * 3600 }] });
     out.push(JSON.parse(opt.body)); return { ok: true };
   };
-  const r2 = await handleRequest({ name: "Ann", email: "ann@x.co", message: "hi", location: "Tulsa", travel: "FREE" }, { store: memStore(), env, fetch: tf, now: NOW });
+  const r2 = await handleRequest({ name: "Ann", email: "ann@x.co", message: "hi", location: "Tulsa", travel: "FREE" }, { store: memStore(), env: { ...env, CONTACT_EMAIL: { send: async (mail) => void out.push(mail) } }, fetch: tf, now: NOW });
   assert.equal(r2.status, 200);
   assert.match(out[0].text, /Location: Tulsa/); assert.match(out[0].text, /Travel estimate: .*\$68/); assert.ok(!out[0].text.includes("FREE"));
   assert.match(out[1].text, /Travel estimate/);
@@ -115,17 +113,15 @@ sent.length = 0; for (let i = 0; i < 25; i++) await handleRequest({ name: "N", e
 assert.equal(sent.filter((m) => m.to[0] === "n@x.co").length <= 20, true); assert.equal(sent.filter((m) => m.to[0] === "o@b.co").length >= 25, true); ok("sender copies are capped per day, owner always notified");
 
 // failures are visible, not swallowed
-const refused = async (url, opt) => (url.includes("stripe") ? fetchMock(url, opt) : { ok: false, status: 403, text: async () => "You can only send testing emails to your own email address" });
-rq = await handleRequest({ name: "Cy", email: "cy@x.co", message: "m" }, { store, env, fetch: refused, now: NOW + 5, expose: true });
-assert.equal(rq.status, 502); assert.match((await rq.json()).reason, /only send testing emails/); ok("email refusal reported with reason on test deploys");
-rq = await handleRequest({ name: "Cy", email: "cy@x.co", message: "m" }, { store, env, fetch: refused, now: NOW + 5 });
-assert.equal(rq.status, 502); assert.equal((await rq.json()).reason, undefined); ok("reason hidden on real sites");
+const refusing = { ...env, CONTACT_EMAIL: { send: async () => { throw new Error("destination address is not verified"); } } };
+rq = await handleRequest({ name: "Cy", email: "cy@x.co", message: "m" }, { store, env: refusing, fetch: fetchMock, now: NOW + 5 });
+assert.equal(rq.status, 502); assert.deepEqual(await rq.json(), { error: "email-failed" }); ok("email refusal is an error, without the reason");
 rq = await handleRequest({ name: "Cy", email: "cy@x.co", message: "m" }, { store, env: {}, fetch: fetchMock, now: NOW + 5 });
 assert.equal(rq.status, 503); ok("unconfigured email is an error, not a fake success");
 
 // addresses are normalised before sending
 sent.length = 0;
-await handleRequest({ name: "Di", email: "  Di@X.co ", message: "m" }, { store, env: { ...env, OWNER_EMAIL: " Owner@Example.COM " }, fetch: fetchMock, now: NOW + 3 * 864e5 });
+await handleRequest({ name: "Di", email: "  Di@X.co ", message: "m" }, { store, env: { ...env, CONTACT_TO: " Owner@Example.COM " }, fetch: fetchMock, now: NOW + 3 * 864e5 });
 assert.equal(sent[0].to[0], "owner@example.com"); assert.equal(sent[0].reply_to, "di@x.co"); assert.equal(sent[1].to[0], "di@x.co"); ok("addresses are trimmed and lowercased");
 
 // ---- refunds, manage links, balance ----
@@ -195,9 +191,9 @@ assert.equal(sent[0].to[0], "owner@example.com"); assert.equal(sent[0].reply_to,
   const st = memStore(); sent.length = 0;
   const rq = (h = {}) => ({ url: "https://s.test/api/client-error", headers: { get: (k) => h[k] ?? null } });
   const dps = deps(st);
-  const e1 = { message: "x is not a function", source: "https://s.test/Photography-Studio/js/main.js", line: 12, path: "/Photography-Studio/?a=1" };
+  const e1 = { message: "x is not a function", source: "https://s.test/js/main.js", line: 12, path: "/?a=1" };
   assert.equal((await reportError(rq(), e1, dps)).status, 204);
-  assert.equal(sent.filter((m) => /Browser error/.test(m.subject)).length, 1); assert.ok(sent[0].text.includes("/Photography-Studio/js/main.js:12")); assert.ok(!sent[0].text.includes("a=1")); ok("first error emails the owner, without query strings");
+  assert.equal(sent.filter((m) => /Browser error/.test(m.subject)).length, 1); assert.ok(sent[0].text.includes("/js/main.js:12")); assert.ok(!sent[0].text.includes("a=1")); ok("first error emails the owner, without query strings");
   await reportError(rq(), e1, dps); await reportError(rq(), e1, dps);
   assert.equal(sent.length, 1); const day = Object.values((await st.get(`errs:${new Date(NOW).toISOString().slice(0, 10)}`)).errors)[0]; assert.equal(day.count, 3); ok("same error is counted, not re-emailed");
   for (let i = 0; i < 9; i++) await reportError(rq(), { ...e1, message: `different ${i}` }, dps);
@@ -206,12 +202,15 @@ assert.equal(sent[0].to[0], "owner@example.com"); assert.equal(sent[0].reply_to,
   assert.equal((await reportError(rq(), { message: "" }, dps)).status, 400); ok("empty and Do Not Track reports ignored");
 }
 
-// customer emails carry the owner's address as Reply-To (the sending address has no mailbox); owner emails do not
+// clients' emails go through Resend and answer to the owner; the owner's go through Cloudflare
 {
-  const sent = []; const f = async (u, o) => (u.includes("resend.com") ? (sent.push(JSON.parse(o.body)), { ok: true, status: 200, json: async () => ({}), text: async () => "" }) : { ok: true, status: 200, json: async () => ({}), text: async () => "" });
-  const env = { RESEND_API_KEY: "re_x", EMAIL_FROM: "Studio <hello@mail.example>", OWNER_EMAIL: "owner@example.com" };
-  await sendEmail({ env, fetch: f }, { to: "client@example.com", subject: "s", text: "t" });
-  await sendEmail({ env, fetch: f }, { to: "owner@example.com", subject: "s", text: "t" });
-  assert.equal(sent[0].reply_to, "owner@example.com"); assert.equal(sent[1].reply_to, undefined);
+  sent.length = 0;
+  await sendEmail({ env, fetch: fetchMock }, { to: "client@example.com", subject: "s", text: "t" });
+  await sendEmail({ env, fetch: fetchMock }, { to: env.CONTACT_TO, subject: "s", text: "t" });
+  assert.equal(sent[0].from, "Test Studio <a@b.co>"); assert.equal(sent[0].reply_to, env.CONTACT_TO);
+  assert.deepEqual(sent[1].from, { email: "site@b.co", name: "Test Studio" }); assert.equal(sent[1].reply_to, undefined);
+  const { RESEND_API_KEY, ...withoutResend } = env;
+  assert.deepEqual(await sendEmail({ env: withoutResend, fetch: fetchMock }, { to: "client@example.com", subject: "s", text: "t" }), { skipped: true });
+  assert.equal((await handleRequest({ name: "Ed", email: "ed@x.co", message: "m" }, { store, env: withoutResend, fetch: fetchMock, now: NOW + 4 * 864e5 })).status, 200);
+  assert.equal(sent.length, 3); ok("without Resend a request still reaches the owner");
 }
-console.log("ok customer emails reply to the owner");

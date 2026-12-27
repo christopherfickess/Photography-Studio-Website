@@ -16,7 +16,7 @@ export const content = {
   site: {
     // Where the site is served from. Every link and image path is built
     // from this, so moving the site means changing one line.
-    base: "/Photography-Studio/",
+    base: "/",
     ...generated.site,
   },
   hero: generated.hero,

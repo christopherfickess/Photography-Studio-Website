@@ -1,15 +1,14 @@
-// Writes the search and sharing files for Photography-Studio:
+// Writes the search and sharing files:
 //   public/sitemap.xml, public/robots.txt, and the block of <meta> tags and
 //   structured data between the "seo:start" and "seo:end" markers in index.html.
-// Runs before every build. The site address comes from Netlify (URL or
-// DEPLOY_PRIME_URL); set SITE_URL to override. Without one it uses example.com.
+// Runs in every build. The address comes from wrangler.jsonc.
 import { readFileSync, writeFileSync } from "node:fs";
-import { content } from "../public/Photography-Studio/js/data.js";
-import { readFileSync as readSrc, existsSync } from "node:fs";
-import { SITES, EXTRA_PAGES, pagesOf } from "./quality/sites.mjs";
+import { fileURLToPath } from "node:url";
+import { content } from "../public/js/data.js";
+import { siteOrigin as origin } from "./lib/site-origin.mjs";
+import { allPages } from "./quality/site.mjs";
 
-const origin = (process.env.SITE_URL || process.env.URL || process.env.DEPLOY_PRIME_URL || "https://example.com").replace(/\/$/, "");
-const base = `${origin}/Photography-Studio/`;
+const base = `${origin}/`;
 const s = content.site;
 const desc = "Landscape and wildlife photography sessions, with packages and online booking.";
 const esc = (v) => String(v).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
@@ -45,14 +44,14 @@ const block = `<!-- seo:start (written by tools/build-seo.mjs) -->
 // can paint them before any script runs. The components keep the markup as is
 // (data-prerendered) and only attach their behaviour.
 globalThis.HTMLElement ??= class {};
-const { setStore } = await import("../public/Photography-Studio/js/core.js");
-const { SiteHeader } = await import("../public/Photography-Studio/js/components/layout.js");
-const { Hero } = await import("../public/Photography-Studio/js/components/sections.js");
+const { setStore } = await import("../public/js/core.js");
+const { SiteHeader } = await import("../public/js/components/layout.js");
+const { Hero } = await import("../public/js/components/sections.js");
 setStore(content);
 const prerender = (html, tag, C, data) =>
   html.replace(new RegExp(`(<${tag}[^>]*data-prerendered[^>]*>)[\\s\\S]*?(</${tag}>)`), (_, open, close) => `${open}<!-- pre:start -->${String(C.prototype.render.call({}, data))}<!-- pre:end -->${close}`);
 
-const file = new URL("../public/Photography-Studio/index.html", import.meta.url);
+const file = new URL("../public/index.html", import.meta.url);
 let html = readFileSync(file, "utf8");
 html = /<!-- seo:start[\s\S]*?seo:end -->/.test(html)
   ? html.replace(/<!-- seo:start[\s\S]*?seo:end -->/, block)
@@ -60,17 +59,16 @@ html = /<!-- seo:start[\s\S]*?seo:end -->/.test(html)
 html = prerender(prerender(html, "fx-header", SiteHeader, content.site), "fx-hero", Hero, content.hero);
 writeFileSync(file, html);
 
-// The other hand-written pages carry a canonical link too; keep them on the real site address.
-for (const path of ["/Photography-Studio/privacy/", "/Photography-Studio/terms/", "/showcase/"]) {
-  const f = new URL(`../public${path}index.html`, import.meta.url);
-  writeFileSync(f, readFileSync(f, "utf8").replace(/(<link rel="canonical" href=")[^"]*(")/, `$1${origin}${path}$2`));
+// The other pages for visitors carry a canonical link too.
+for (const path of ["/privacy/", "/terms/"]) {
+  const page = new URL(`../public${path}index.html`, import.meta.url);
+  writeFileSync(page, readFileSync(page, "utf8").replace(/(<link rel="canonical" href=")[^"]*(")/, `$1${origin}${path}$2`));
 }
 
-// One sitemap for all three sites: every page that is meant to be found (pages marked noindex are left out).
-const publicDir = new URL("../public", import.meta.url).pathname;
-const indexable = (path) => { const f = `${publicDir}${path}index.html`; return !existsSync(f) || !/<meta[^>]+name=["']robots["'][^>]+content=["'][^"']*noindex/i.test(readSrc(f, "utf8")); };
-const urls = [...new Set([...SITES.flatMap((x) => pagesOf(x, publicDir)), ...EXTRA_PAGES])].filter(indexable).sort();
-const pages = urls.map((p) => `  <url><loc>${origin}${p}</loc></url>`).join("\n");
-writeFileSync(new URL("../public/sitemap.xml", import.meta.url), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pages}\n</urlset>\n`);
-writeFileSync(new URL("../public/robots.txt", import.meta.url), `User-agent: *\nAllow: /\nDisallow: /Photography-Studio/admin/\n\nSitemap: ${origin}/sitemap.xml\n`);
+// Every page meant to be found. Pages marked noindex are left out.
+const publicDir = fileURLToPath(new URL("../public", import.meta.url));
+const pages = allPages(publicDir).filter((path) => !/<meta name="robots" content="noindex/.test(readFileSync(`${publicDir}${path}index.html`, "utf8")));
+const entries = pages.map((path) => `  <url><loc>${origin}${path}</loc></url>`).join("\n");
+writeFileSync(`${publicDir}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</urlset>\n`);
+writeFileSync(`${publicDir}/robots.txt`, `User-agent: *\nAllow: /\nDisallow: /admin/\n\nSitemap: ${origin}/sitemap.xml\n`);
 console.log("SEO files written for", base);

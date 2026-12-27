@@ -14,12 +14,13 @@ const ok = (m) => console.log("ok " + m);
 // Build a throwaway copy: the script, the content, the photos (linked, not copied) and an output folder.
 function sandbox(edit) {
   const d = mkdtempSync(join(tmpdir(), "content-"));
-  mkdirSync(join(d, "tools")); mkdirSync(join(d, "netlify/functions/lib"), { recursive: true });
-  const ps = join(d, "public/Photography-Studio"); mkdirSync(join(ps, "js"), { recursive: true });
+  mkdirSync(join(d, "tools")); mkdirSync(join(d, "worker"));
+  const ps = join(d, "public"); mkdirSync(join(ps, "js"), { recursive: true });
   cpSync(join(SRC, "tools/build-content.mjs"), join(d, "tools/build-content.mjs"));
-  cpSync(join(SRC, "public/Photography-Studio/content"), join(ps, "content"), { recursive: true });
-  symlinkSync(join(SRC, "public/Photography-Studio/img"), join(ps, "img"));
-  const file = (n) => join(ps, "content", n + ".json");
+  cpSync(join(SRC, "content"), join(d, "content"), { recursive: true });
+  symlinkSync(join(SRC, "public/img"), join(ps, "img"));
+  for (const needed of ["tools/lib", "wrangler.jsonc", "node_modules"]) symlinkSync(join(SRC, needed), join(d, needed));
+  const file = (n) => join(d, "content", n + ".json");
   const get = (n) => JSON.parse(readFileSync(file(n), "utf8"));
   const set = (n, v) => writeFileSync(file(n), typeof v === "string" ? v : JSON.stringify(v));
   edit?.({ get, set });
@@ -63,19 +64,19 @@ const missing = sandbox(({ set }) => set("hero", "{}"));
 assert.notEqual(missing.code, 0); ok("an empty hero file stops the build");
 
 // ---- editor config (Decap) matches the content on disk ----
-const cfg = yaml.load(readFileSync(join(SRC, "public/Photography-Studio/admin/config.yml"), "utf8"));
+const cfg = yaml.load(readFileSync(join(SRC, "public/admin/config.yml"), "utf8"));
 assert.equal(cfg.backend.name, "github"); assert.equal(cfg.publish_mode, "editorial_workflow", "edits go through review");
 const files = cfg.collections.flatMap((c) => c.files || []);
 const names = new Set();
 for (const f of files) {
   assert.ok(!names.has(f.name), `duplicate editor entry ${f.name}`); names.add(f.name);
-  const rel = f.file.replace(/^Portfolio-astro\//, "");
+  const rel = f.file;
   assert.ok(existsSync(join(SRC, rel)), `the editor points at a file that does not exist: ${f.file}`);
   assert.ok(Array.isArray(f.fields) && f.fields.length, `${f.name} has no fields`);
   const walk = (fs) => { for (const x of fs) { assert.ok(x.name && x.widget, `${f.name}: a field has no name or widget`); if (x.fields) walk(x.fields); } };
   walk(f.fields);
 }
-const onDisk = readdirSync(join(SRC, "public/Photography-Studio/content")).map((n) => n.replace(/\.json$/, ""));
-for (const n of onDisk) assert.ok(files.some((f) => f.file.endsWith(`/content/${n}.json`)), `content/${n}.json can't be edited in the editor`);
-assert.match(cfg.media_folder, /Photography-Studio\/img\/uploads/);
+const onDisk = readdirSync(join(SRC, "content")).map((n) => n.replace(/\.json$/, ""));
+for (const n of onDisk) assert.ok(files.some((f) => f.file.endsWith(`content/${n}.json`)), `content/${n}.json can't be edited in the editor`);
+assert.match(cfg.media_folder, /^public\/img\/uploads$/);
 ok(`editor config: ${files.length} entries, every file exists, every content file is editable, unique names`);

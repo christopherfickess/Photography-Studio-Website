@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Add photos to the Photography-Studio gallery.
+"""Add photos to the gallery.
 
   python3 tools/photos/build-photos.py <set> <folder-of-photos>
 
@@ -18,8 +18,8 @@ import json, re, sys
 from pathlib import Path
 from PIL import Image, ImageOps, ImageStat
 
-ROOT = Path(__file__).resolve().parents[2] / "public" / "Photography-Studio"
-OUT = ROOT / "img" / "photos"
+ROOT = Path(__file__).resolve().parents[2] 
+OUT = ROOT / "public" / "img" / "photos"
 MANIFEST = ROOT / "content" / "photos.json"
 REDO = bool(__import__("os").environ.get("REDO"))  # REDO=1 re-exports photos already listed
 WIDTHS = (640, 960, 1600)
@@ -63,6 +63,6 @@ def main():
         print("re-exported:" if listed else "added:", name, top)
     if lines:
         MANIFEST.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
-        print("Next: check the new entries in content/photos.json, then run: npm run content")
+        print("Next: check the new entries in content/photos.json, then run: npm run build")
 
 main()

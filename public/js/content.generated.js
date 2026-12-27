@@ -123,7 +123,7 @@ export default {
       },
       {
         "label": "More projects",
-        "href": "/projects/"
+        "href": "https://fickess.starlight-dogfood.me/projects/"
       }
     ]
   },

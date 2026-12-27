@@ -1,12 +1,13 @@
-// Turns the editable files in public/Photography-Studio/content/*.json into
-//   public/Photography-Studio/js/content.generated.js   (what the site reads)
-//   netlify/functions/lib/catalog.mjs                  (prices and rules the booking functions trust)
+// Turns the editable files in content/*.json into
+//   public/js/content.generated.js    (what the site reads)
+//   worker/catalog.mjs                (prices and rules the booking code trusts)
 // and checks them first, so a typo in the content editor cannot break the site.
-// Runs before every build (npm run content).
+// Runs before every build (npm run build).
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { siteOrigin } from "./lib/site-origin.mjs";
 
-const root = new URL("../public/Photography-Studio/", import.meta.url);
-const read = (n) => JSON.parse(readFileSync(new URL(`content/${n}.json`, root), "utf8"));
+const root = new URL("../public/", import.meta.url);
+const read = (n) => JSON.parse(readFileSync(new URL(`../content/${n}.json`, import.meta.url), "utf8"));
 const errors = [];
 const need = (ok, msg) => ok || errors.push(msg);
 
@@ -56,7 +57,8 @@ const catalog = {
   printSizes: Object.fromEntries(printSizes.items.map((s) => [s.label, { price: s.price }])),
   photos: photoData.photos.map((p) => ({ id: p.file.replace("img/photos/", ""), title: p.title })),
   booking,
+  origin: siteOrigin, // for links in the emails that no visitor starts
   business: { name: site.name, accent: site.theme?.accent || "#d9622b" },
 };
-writeFileSync(new URL("../../netlify/functions/lib/catalog.mjs", root), `// Written by tools/build-content.mjs from content/*.json. Do not edit by hand.\nexport const catalog = ${JSON.stringify(catalog, null, 2)};\n`);
+writeFileSync(new URL("../worker/catalog.mjs", import.meta.url), `// Written by tools/build-content.mjs from content/*.json. Do not edit by hand.\nexport const catalog = ${JSON.stringify(catalog, null, 2)};\n`);
 console.log("content ok:", photoData.photos.length, "photos,", packages.items.length, "packages");

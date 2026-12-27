@@ -11,7 +11,7 @@ import { join, extname, resolve } from "node:path";
 import { chromium } from "playwright-core";
 import { allPages, apiAnswer, SITE } from "./site.mjs";
 
-const ROOT = resolve(process.env.SITE_ROOT || "dist");
+const ROOT = resolve(process.env.SITE_ROOT || "public");
 if (!existsSync(join(ROOT, "index.html"))) { console.error(`${ROOT} has no index.html, so there is no site to check.`); process.exit(2); }
 const PORT = Number(process.env.PORT || 4488);
 const PAGES = process.env.PAGES ? process.env.PAGES.split(",") : allPages(ROOT);
@@ -82,8 +82,7 @@ for (const path of PAGES) {
       if (!m.desc) row.problems.push("no meta description");
       if (m.h1 !== 1) row.problems.push(`${m.h1} <h1> elements (want 1)`);
       row.notes.push(`${(bytes / 1024).toFixed(0)} KB loaded`);
-      const prefixBudget = Object.entries(SITE.budgetPrefixes).find(([prefix]) => path.startsWith(prefix))?.[1];
-      const budget = prefixBudget ?? SITE.budgetKB;
+      const budget = SITE.budgetOverrides[path] ?? SITE.budgetKB;
       if (bytes / 1024 > budget) {
         const msg = `page weight ${(bytes / 1024).toFixed(0)} KB is over the ${budget} KB budget`;
         // The same build weighs 2 to 6 times more on the CI runner than on a laptop, so CI reports and does not fail.

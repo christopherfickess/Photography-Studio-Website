@@ -1,7 +1,7 @@
 // Tests for tools/setup-cloudflare.mjs against a fake Cloudflare. Run: npm test
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { setUpCloudflare } from "../setup-cloudflare.mjs";
+import { setUpCloudflare, setUpStripe } from "../setup-cloudflare.mjs";
 
 const DOMAIN = "site.example";
 
@@ -9,7 +9,7 @@ let account;
 let messages;
 let warnings;
 beforeEach(() => {
-  account = { zones: [{ id: "zone1", account: { id: "account1" } }], databases: [], senders: [], widgets: [], inboxes: [], created: [] };
+  account = { zones: [{ id: "zone1", account: { id: "account1" } }], databases: [], senders: [], secrets: null, inboxes: [], created: [] };
   messages = [];
   warnings = [];
 });
@@ -36,21 +36,17 @@ async function call(path, body) {
     account.inboxes.push(inbox);
     return inbox;
   }
-  if (url.pathname.endsWith("/challenges/widgets")) {
-    if (!body) return account.widgets.map(({ secret, ...rest }) => rest);
-    account.widgets.push({ ...body, sitekey: "site-key", secret: "bot-secret" });
-    return account.widgets[0];
+  if (url.pathname.endsWith("/workers/scripts/site/secrets")) {
+    if (account.secrets) return account.secrets;
+    throw Object.assign(new Error("not found"), { status: 404 });
   }
-  if (url.pathname.endsWith("/challenges/widgets/site-key")) return account.widgets[0];
   throw new Error(`Unexpected call: ${path}`);
 }
 const run = (options) =>
-  setUpCloudflare({ call, domain: DOMAIN, host: "travel.site.example", database: "site-db", inbox: "owner@inbox.example", log: (text) => messages.push(text), warn: (text) => warnings.push(text), ...options });
+  setUpCloudflare({ call, domain: DOMAIN, worker: "site", database: "site-db", inbox: "owner@inbox.example", log: (text) => messages.push(text), warn: (text) => warnings.push(text), ...options });
 
 test("setup: a new account gets everything, and a second run changes nothing", async () => {
-  const keys = { accountId: "account1", botCheck: { sitekey: "site-key", secret: "bot-secret" } };
-  assert.deepEqual(await run(), keys);
-  assert.deepEqual(account.widgets[0].domains, ["travel.site.example"]);
+  assert.deepEqual(await run(), { accountId: "account1", siteSecrets: [] });
   assert.deepEqual(account.databases, [{ name: "site-db" }]);
   assert.equal(account.senders[0].name, DOMAIN);
   assert.equal(account.inboxes.length, 1);
@@ -59,7 +55,8 @@ test("setup: a new account gets everything, and a second run changes nothing", a
   account.created = [];
   warnings = [];
   account.inboxes[0].verified = "2026-12-24";
-  assert.deepEqual(await run(), keys);
+  account.secrets = [{ name: "MANAGE_SECRET" }];
+  assert.deepEqual(await run(), { accountId: "account1", siteSecrets: ["MANAGE_SECRET"] });
   assert.deepEqual(account.created, []);
   assert.deepEqual(warnings, []);
 });
@@ -84,13 +81,31 @@ test("setup: a token without the database permission stops the run and says what
   await assert.rejects(run({ call: noDatabase }), /D1 > Edit.*Authentication error/);
 });
 
-test("setup: a token without the Turnstile permission only warns", async () => {
-  const noTurnstile = (path, body) => (path.includes("/challenges/") ? Promise.reject(new Error("Authentication error")) : call(path, body));
-  assert.deepEqual(await run({ call: noTurnstile }), { accountId: "account1", botCheck: undefined });
-  assert.match(warnings.join(), /Turnstile > Edit/);
+test("setup: if the site's secrets can't be read, the run stops instead of replacing them", async () => {
+  const noList = (path, body) => (path.endsWith("/secrets") ? Promise.reject(Object.assign(new Error("server error"), { status: 500 })) : call(path, body));
+  await assert.rejects(run({ call: noList }), /server error/);
 });
 
-test("setup: the inbox address and the bot check's secret are never printed", async () => {
+test("setup: the inbox address is never printed", async () => {
   await run();
-  assert.doesNotMatch([...messages, ...warnings].join(), /owner@|bot-secret/);
+  assert.doesNotMatch([...messages, ...warnings].join(), /owner@/);
+});
+
+test("stripe: the endpoint is made once, and replaced only if its secret was lost", async () => {
+  let endpoints = [{ id: "other", url: "https://other.example/api/stripe-webhook" }];
+  const changes = [];
+  const stripe = async (method, path, fields) => {
+    if (method === "GET") return { data: endpoints };
+    changes.push(`${method} ${path}`);
+    if (method === "DELETE") return (endpoints = endpoints.filter((endpoint) => !path.endsWith(endpoint.id)));
+    endpoints.push({ id: `we_${changes.length}`, url: Object.fromEntries(fields).url });
+    return { secret: `signing-${changes.length}` };
+  };
+  const setUp = (siteHasSecret) => setUpStripe({ call: stripe, host: "studio.example", siteHasSecret, log: () => {} });
+  assert.equal(await setUp(false), "signing-1");
+  assert.equal(await setUp(true), undefined);
+  assert.deepEqual(changes, ["POST /webhook_endpoints"]);
+  assert.equal(await setUp(false), "signing-3");
+  assert.deepEqual(changes.slice(1), ["DELETE /webhook_endpoints/we_1", "POST /webhook_endpoints"]);
+  assert.ok(endpoints.some((endpoint) => endpoint.id === "other"), "other endpoints are left alone");
 });

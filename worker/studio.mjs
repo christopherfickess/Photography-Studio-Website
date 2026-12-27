@@ -1,6 +1,6 @@
 // Booking, payment, email, and visitor-count logic for the studio site.
 // Every function takes its outside world (store, fetch, env, clock) as
-// arguments, so tests can run them without Stripe, email, or Netlify.
+// arguments, so tests can run them without Stripe, email, or Cloudflare.
 import { createHmac, createHash, timingSafeEqual } from "node:crypto";
 import { catalog } from "./catalog.mjs";
 import { quoteTravel } from "./travel.mjs";
@@ -73,7 +73,7 @@ export async function availability({ store, env, now }) {
 // ---- checkout -----------------------------------------------------------
 
 async function stripe(env, fetchFn, params) {
-  const res = await fetchFn("https://api.stripe.com/v1/checkout/sessions", {
+  const res = await fetchFn(`${env.STRIPE_URL}/checkout/sessions`, {
     method: "POST",
     headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, "Content-Type": "application/x-www-form-urlencoded" },
     body: params.toString(),
@@ -104,17 +104,9 @@ export function sameOrigin(req) {
   try { return new URL(originHeader).host === new URL(req.url).host; } catch { return false; }
 }
 
-// Fixed-window counter in the store. Returns true when the caller is over the limit.
-export async function limited(store, key, max, windowMs, now) {
-  const counterKey = `rl:${key}:${Math.floor(now / windowMs)}`;
-  const count = ((await store.get(counterKey, { type: "json" })) || 0) + 1;
-  await store.setJSON(counterKey, count);
-  return count > max;
-}
-
 export async function createCheckout(body, { origin, env, store, fetch: fetchFn, now }) {
   if (!env.STRIPE_SECRET_KEY) return json(503, { error: "payments-not-configured" });
-  const base = `${origin}/Photography-Studio/`;
+  const base = `${origin}/`;
   const stripeParams = new URLSearchParams();
   stripeParams.set("mode", "payment");
   stripeParams.set("line_items[0][quantity]", "1");
@@ -207,19 +199,37 @@ export function calendarInvite({ date, title, description, slot, uid }) {
   return ["BEGIN:VCALENDAR", "VERSION:2.0", `PRODID:-//${catalog.business.name}//Booking//EN`, "BEGIN:VEVENT", `UID:${uid || `${date}-${catalog.business.name.replace(/\W+/g, "")}`}@booking`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}Z`, `DTSTART;VALUE=DATE:${compactDate}`, `DTEND;VALUE=DATE:${end}`, `SUMMARY:${fold(title)}`, `DESCRIPTION:${fold(description + (slot ? `\nPreferred time: ${slot}` : ""))}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
 }
 
+// Emails to the owner go through Cloudflare, like the portfolio's contact form. Cloudflare's free plan
+// can't email anyone else, so clients' emails go through Resend. Without RESEND_API_KEY those are skipped.
 export async function sendEmail({ env, fetch: fetchFn }, { to, subject, text, replyTo, attachments }) {
-  if (!env.RESEND_API_KEY || !env.EMAIL_FROM || !to) return { skipped: true };
   // Phone keyboards capitalise the first letter and add spaces; providers can treat that as a different address.
-  to = String(to).trim().toLowerCase();
-  // Customers who hit Reply must reach the owner: the sending address has no mailbox.
-  if (!replyTo && env.OWNER_EMAIL && String(to).toLowerCase() !== String(env.OWNER_EMAIL).trim().toLowerCase()) replyTo = env.OWNER_EMAIL;
-  if (replyTo) replyTo = String(replyTo).trim().toLowerCase();
-  const res = await fetchFn("https://api.resend.com/emails", {
+  const clean = (address) => String(address || "").trim().toLowerCase();
+  const recipient = clean(to), owner = clean(env.CONTACT_TO);
+  if (!recipient) return { skipped: true };
+  const html = emailHtml(text);
+
+  if (recipient === owner) {
+    try {
+      await env.CONTACT_EMAIL.send({ from: { email: env.CONTACT_FROM, name: catalog.business.name }, to: owner, subject, text, html, ...(replyTo ? { replyTo: clean(replyTo) } : {}) });
+      return { ok: true };
+    } catch (error) {
+      console.error("Email to the owner failed:", error.code, error.message);
+      return { ok: false, detail: error.message };
+    }
+  }
+
+  if (!env.RESEND_API_KEY) return { skipped: true };
+  // Clients who hit Reply must reach the owner: the sending address has no mailbox.
+  const replies = clean(replyTo) || owner;
+  const response = await fetchFn(env.RESEND_URL, {
     method: "POST",
-    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: env.EMAIL_FROM, to: [to], subject, text, html: emailHtml(text), ...(replyTo ? { reply_to: replyTo } : {}), ...(attachments ? { attachments } : {}) }),
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json", "User-Agent": "photography-studio" },
+    body: JSON.stringify({ from: `${catalog.business.name} <${env.BOOKINGS_FROM}>`, to: [recipient], subject, text, html, ...(replies ? { reply_to: replies } : {}), ...(attachments ? { attachments } : {}) }),
   });
-  return { ok: res.ok, status: res.status, detail: res.ok ? "" : String(await res.text().catch(() => "")).slice(0, 200) };
+  if (response.ok) return { ok: true };
+  const detail = String(await response.text().catch(() => "")).slice(0, 200);
+  console.error("Email to a client failed:", response.status, detail);
+  return { ok: false, detail };
 }
 
 const ics = (date, text, form) => [{ filename: "session.ics", content: Buffer.from(calendarInvite({ date: date, title: `${catalog.business.name}: ${form.package || form.session || "session"}`, description: text, slot: form.slot })).toString("base64") }];
@@ -228,7 +238,7 @@ const sign = (name) => `${catalog.business.name}`;
 
 export async function notifyBooking(deps, form, { paid } = {}) {
   const { env } = deps;
-  const owner = env.OWNER_EMAIL;
+  const owner = env.CONTACT_TO;
   const lines = [`Name: ${form.name}`, `Email: ${form.email}`, `Session: ${form.session || form.package || "not chosen"}`, `Date: ${form.date || "not chosen"}`, ...(form.slot ? [`Time: ${form.slot}`] : []), ...(form.location ? [`Location: ${form.location}`] : []), ...(form.travel ? [`Travel estimate: ${form.travel}`] : []), `Message: ${form.message || ""}`];
   const out = [];
   out.push(await sendEmail(deps, { to: owner, subject: `${paid ? "Deposit paid" : "New request"}: ${form.name}`, text: lines.join("\n"), replyTo: form.email }));
@@ -282,7 +292,7 @@ export async function handleStripeEvent(event, deps) {
       }
       if (clash) {
         const ok = session.payment_intent && env.STRIPE_SECRET_KEY ? await refundIntent(fetchOf(deps), env, session.payment_intent) : false;
-        await sendEmail(deps, { to: env.OWNER_EMAIL, subject: `Double booking prevented: ${metadata.date}`, text: `${metadata.name} <${email}> paid a deposit for ${metadata.date}, but another client already holds that date.\n${ok ? "Their payment was refunded automatically." : "REFUND THEM in the Stripe dashboard: the automatic refund did not go through."}` });
+        await sendEmail(deps, { to: env.CONTACT_TO, subject: `Double booking prevented: ${metadata.date}`, text: `${metadata.name} <${email}> paid a deposit for ${metadata.date}, but another client already holds that date.\n${ok ? "Their payment was refunded automatically." : "REFUND THEM in the Stripe dashboard: the automatic refund did not go through."}` });
         await sendEmail(deps, { to: email, subject: "Your date was just taken", text: `Hi ${metadata.name},\n\nSomeone else booked ${metadata.date} at the same moment, so your deposit is being refunded in full. Please pick another date.\n\n${sign()}` });
         if (paymentIntent) await store.setJSON(`pay:${paymentIntent}`, { date: metadata.date, at: now, clash: true }).catch(() => {});
         await store.setJSON(`event:${event.id}`, { at: now });
@@ -298,14 +308,14 @@ export async function handleStripeEvent(event, deps) {
       await update(store, "bookings", (allBookings) => { if (allBookings[metadata.date]?.pi === paymentIntent && allBookings[metadata.date].notified === false) { allBookings[metadata.date].notified = true; return allBookings; } return undefined; });
     } else if (metadata.kind === "balance") {
       await update(store, "bookings", (allBookings) => { if (!allBookings[metadata.date]) return undefined; allBookings[metadata.date].balancePaidAt = now; allBookings[metadata.date].balancePi = session.payment_intent || null; return allBookings; });
-      await sendEmail(deps, { to: env.OWNER_EMAIL, subject: `Balance paid: ${metadata.date}`, text: `The balance for the session on ${metadata.date} was paid (${money((session.amount_total || 0) / 100)}).` });
+      await sendEmail(deps, { to: env.CONTACT_TO, subject: `Balance paid: ${metadata.date}`, text: `The balance for the session on ${metadata.date} was paid (${money((session.amount_total || 0) / 100)}).` });
       await sendEmail(deps, { to: session.customer_details?.email || session.customer_email, subject: "Balance received", text: `Thank you. Your balance for ${metadata.date} is paid.\n\n${sign()}` });
     } else if (metadata.kind === "print") {
       const ship = session.shipping_details || session.collected_information?.shipping_details;
       const address = ship?.address || {};
       const to = session.customer_details?.email;
       const text = `Print order\n${metadata.photo}, ${metadata.size}\nTotal: ${money((session.amount_total || 0) / 100)}\nCustomer: ${session.customer_details?.name || ""} <${to || ""}>\nShip to: ${[ship?.name, address.line1, address.line2, address.city, address.state, address.postal_code, address.country].filter(Boolean).join(", ")}`;
-      await sendEmail(deps, { to: env.OWNER_EMAIL, subject: `Print order: ${metadata.photo}, ${metadata.size}`, text, replyTo: to });
+      await sendEmail(deps, { to: env.CONTACT_TO, subject: `Print order: ${metadata.photo}, ${metadata.size}`, text, replyTo: to });
       await sendEmail(deps, { to, subject: "Your print order", text: `Thank you for your order of ${metadata.photo}, ${metadata.size}. I will email tracking details when it ships.\n\n${sign()}` });
     }
   }
@@ -325,7 +335,7 @@ export async function handleRefund(charge, { store, env, now, ...rest }) {
   // Only a full refund of the deposit frees the date; a refunded balance does not.
   const full = charge.amount_refunded >= charge.amount && bookings[date].pi === charge.payment_intent;
   if (full) await freeDate(store, date);
-  await sendEmail(deps, { to: env.OWNER_EMAIL, subject: `${full ? "Refunded, date freed" : "Partial refund"}: ${date}`, text: `${money(charge.amount_refunded / 100)} was refunded for ${bookings[date].name} (${date}).\n${full ? "The date is open for booking again." : "The date stays booked."}` });
+  await sendEmail(deps, { to: env.CONTACT_TO, subject: `${full ? "Refunded, date freed" : "Partial refund"}: ${date}`, text: `${money(charge.amount_refunded / 100)} was refunded for ${bookings[date].name} (${date}).\n${full ? "The date is open for booking again." : "The date stays booked."}` });
   return { date, full };
 }
 
@@ -337,7 +347,7 @@ async function freeDate(store, date) {
 const fetchOf = (deps) => deps.fetch;
 // One refund for one payment. A payment that is already fully refunded counts as success, so a retry is safe.
 async function refundIntent(fetchFn, env, paymentIntent) {
-  const res = await fetchFn("https://api.stripe.com/v1/refunds", { method: "POST", headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ payment_intent: paymentIntent }).toString() });
+  const res = await fetchFn(`${env.STRIPE_URL}/refunds`, { method: "POST", headers: { Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`, "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ payment_intent: paymentIntent }).toString() });
   if (res.ok) return true;
   const data = await res.json().catch(() => ({}));
   return data?.error?.code === "charge_already_refunded";
@@ -346,7 +356,7 @@ async function refundIntent(fetchFn, env, paymentIntent) {
 // Links in emails carry an HMAC of date + email, so no login is needed and links cannot be guessed.
 const secretOf = (env) => env.MANAGE_SECRET || env.STATS_TOKEN || "";
 export const manageToken = (env, date, email) => createHmac("sha256", secretOf(env)).update(`${date}|${String(email).toLowerCase()}`).digest("hex").slice(0, 32);
-export const manageLink = ({ env, origin }, date, email) => (secretOf(env) && origin ? `${origin}/Photography-Studio/manage/?d=${date}&t=${manageToken(env, date, email)}` : "");
+export const manageLink = ({ env, origin }, date, email) => (secretOf(env) && origin ? `${origin}/manage/?d=${date}&t=${manageToken(env, date, email)}` : "");
 function authorised(env, date, token) {
   return async (bookings) => {
     const booking = bookings[date];
@@ -385,7 +395,7 @@ export async function manageAct(body, deps) {
       if (booking.balancePaidAt && !booking.balancePi) await alertOwner(deps, `Balance refund needed: ${date}`, new Error("The client paid the balance before payment references were saved; refund that payment in the Stripe dashboard."));
     }
     await freeDate(store, date);
-    await sendEmail(deps, { to: env.OWNER_EMAIL, subject: `Cancelled: ${booking.name}, ${date}`, text: `${booking.name} cancelled ${date}.\n${refund ? (booking.balancePi ? "The deposit and the balance were refunded in full." : "The deposit was refunded in full.") : "Inside the refund window, so the deposit was kept."}`, replyTo: booking.email });
+    await sendEmail(deps, { to: env.CONTACT_TO, subject: `Cancelled: ${booking.name}, ${date}`, text: `${booking.name} cancelled ${date}.\n${refund ? (booking.balancePi ? "The deposit and the balance were refunded in full." : "The deposit was refunded in full.") : "Inside the refund window, so the deposit was kept."}`, replyTo: booking.email });
     await sendEmail(deps, { to: booking.email, subject: `Your session on ${date} is cancelled`, text: `Hi ${booking.name},\n\nYour session on ${date} is cancelled. ${refund ? `${booking.balancePi ? "Your deposit and balance are" : "Your deposit is"} being refunded and should reach you in 5 to 10 days.` : `Cancellations less than ${catalog.booking.refundFullDays ?? 14} days before the session keep the deposit.`}\n\n${sign()}` });
     return json(200, { ok: true, refunded: Boolean(refund) });
   }
@@ -410,7 +420,7 @@ export async function manageAct(body, deps) {
       return json(409, { error: "booked" });
     }
     const link = manageLink({ env, origin }, to, booking.email);
-    await sendEmail(deps, { to: env.OWNER_EMAIL, subject: `Rescheduled: ${booking.name}`, text: `${booking.name} moved ${date} to ${to}.`, replyTo: booking.email });
+    await sendEmail(deps, { to: env.CONTACT_TO, subject: `Rescheduled: ${booking.name}`, text: `${booking.name} moved ${date} to ${to}.`, replyTo: booking.email });
     await sendEmail(deps, { to: booking.email, subject: `Your session is moved to ${to}`, text: `Hi ${booking.name},\n\nYour ${booking.package} session is now on ${to}.${link ? `\nManage it here: ${link}` : ""}\n\n${sign()}`, attachments: ics(to, `Your ${booking.package} session.`, booking) });
     return json(200, { ok: true, date: to });
   }
@@ -426,8 +436,8 @@ export async function manageAct(body, deps) {
     stripeParams.set("line_items[0][price_data][unit_amount]", String((pkg.amount - pkg.deposit) * 100));
     stripeParams.set("line_items[0][price_data][product_data][name]", `${booking.package} balance for ${date}`);
     stripeParams.set("customer_email", booking.email);
-    stripeParams.set("success_url", `${origin}/Photography-Studio/manage/?d=${date}&t=${body.t}&paid=1`);
-    stripeParams.set("cancel_url", `${origin}/Photography-Studio/manage/?d=${date}&t=${body.t}`);
+    stripeParams.set("success_url", `${origin}/manage/?d=${date}&t=${body.t}&paid=1`);
+    stripeParams.set("cancel_url", `${origin}/manage/?d=${date}&t=${body.t}`);
     stripeParams.set("metadata[kind]", "balance");
     stripeParams.set("metadata[date]", date);
     const session = await stripe(env, fetchFn, stripeParams);
@@ -509,7 +519,7 @@ export async function exportData({ store }) {
 // Tells the owner when something fails behind the scenes.
 export async function alertOwner(deps, what, err) {
   try {
-    await sendEmail(deps, { to: deps.env.OWNER_EMAIL, subject: `Site problem: ${what}`, text: `${what}\n\n${String(err?.message || err).slice(0, 500)}\n\nStripe retries failed payment notices for up to three days, so the booking will usually fix itself. If it does not, check the Netlify function logs.` });
+    await sendEmail(deps, { to: deps.env.CONTACT_TO, subject: `Site problem: ${what}`, text: `${what}\n\n${String(err?.message || err).slice(0, 500)}\n\nStripe retries failed payment notices for up to three days, so the booking will usually fix itself. If it does not, check the Worker's logs in the Cloudflare dashboard.` });
   } catch {}
 }
 
@@ -538,7 +548,7 @@ export async function reportError(req, body, deps) {
   let mail = false;
   if (!known && day.emails < MAX_ERROR_EMAILS) { day.emails += 1; mail = true; }
   await store.setJSON(key, day);
-  if (mail) await sendEmail(deps, { to: deps.env.OWNER_EMAIL, subject: `Browser error on the site: ${message.slice(0, 60)}`, text: `A visitor's browser hit a JavaScript error.\n\nMessage: ${message}\nScript: ${source || "unknown"}${line ? `:${line}` : ""}\nPage: ${path || "unknown"}\n\nThis email is sent once per distinct error per day (at most ${MAX_ERROR_EMAILS} a day). Counts are kept in the site's data.` }).catch(() => {});
+  if (mail) await sendEmail(deps, { to: deps.env.CONTACT_TO, subject: `Browser error on the site: ${message.slice(0, 60)}`, text: `A visitor's browser hit a JavaScript error.\n\nMessage: ${message}\nScript: ${source || "unknown"}${line ? `:${line}` : ""}\nPage: ${path || "unknown"}\n\nThis email is sent once per distinct error per day (at most ${MAX_ERROR_EMAILS} a day). Counts are kept in the site's data.` }).catch(() => {});
   return json(204, null);
 }
 
@@ -555,11 +565,10 @@ export async function handleRequest(body, deps) {
   if (date && !DATE.test(date)) return json(400, { error: "invalid-date" });
   const travelInfo = await travelOf(body?.location, deps);
   const lines = [`Name: ${name}`, `Email: ${email}`, `Session: ${session || "not chosen"}`, `Date: ${date || "not chosen"}`, ...(slot ? [`Time: ${slot}`] : []), ...(travelInfo.location ? [`Location: ${travelInfo.location}`] : []), ...(travelInfo.travel ? [`Travel estimate: ${travelInfo.travel}`] : []), `Message: ${message}`];
-  const owner = await sendEmail(deps, { to: deps.env.OWNER_EMAIL, subject: `New request: ${name}`, text: lines.join("\n"), replyTo: email });
+  const owner = await sendEmail(deps, { to: deps.env.CONTACT_TO, subject: `New request: ${name}`, text: lines.join("\n"), replyTo: email });
   if (owner.skipped) return json(503, { error: "email-not-configured" }); // never tell a visitor "sent" when nothing was
   if (!owner.ok) {
-    console.error("request email failed", owner.status, owner.detail);
-    return json(502, { error: "email-failed", ...(deps.expose ? { reason: owner.detail } : {}) });
+    return json(502, { error: "email-failed" });
   }
   const key = `reqs:${iso(new Date(now))}`;
   const count = (await store.get(key, { type: "json" })) || 0;

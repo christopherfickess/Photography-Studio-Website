@@ -188,6 +188,7 @@ export const catalog = {
       }
     }
   },
+  "origin": "https://photography.starlight-dogfood.me",
   "business": {
     "name": "Fox & Fern Photography",
     "accent": "#d9622b"

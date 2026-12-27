@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { begin, finish, originsAllowed } from "../../netlify/functions/lib/oauth.mjs";
+import { begin, finish, originsAllowed } from "../../worker/oauth.mjs";
 
 const env = { OAUTH_GITHUB_CLIENT_ID: "cid", OAUTH_GITHUB_CLIENT_SECRET: "csecret", URL: "https://main.example" };
 const NOW = 1_800_000_000_000;

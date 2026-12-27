@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { priceTravel, quoteTravel, haversineMiles } from "../../netlify/functions/lib/travel.mjs";
+import { priceTravel, quoteTravel, haversineMiles } from "../../worker/travel.mjs";
 
 // pricing: inside the free radius, a driveable trip, a drive that is too long, and no road at all
 let r = priceTravel({ road: { miles: 40, hours: 0.8 }, straight: 35 });

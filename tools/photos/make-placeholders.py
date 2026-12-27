@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""Draws the Photography-Studio template's placeholder "photos".
+"""Draws the template's placeholder "photos".
 
 They are original procedural landscapes (layered ridges, trees, lakes,
 night skies), so the template ships no stock or scraped photography.
-Replace them with real photos: see public/Photography-Studio/README.md.
+Replace them with real photos: see docs/HANDOVER.md.
 
   python3 tools/photos/make-placeholders.py
 
-Writes public/Photography-Studio/img/photos/<name>-640|960|1600.webp and
+Writes public/img/photos/<name>-640|960|1600.webp and
 prints each size for js/data.js (width/height of the 1600 export).
 """
 import json, os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-OUT = os.path.join(os.path.dirname(__file__), "..", "..", "public", "Photography-Studio", "img", "photos")
+OUT = os.path.join(os.path.dirname(__file__), "..", "..", "public", "img", "photos")
 os.makedirs(OUT, exist_ok=True)
 hexc = lambda h: np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], float)
 

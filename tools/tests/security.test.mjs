@@ -7,8 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { findSecrets, SECRET_PATTERNS } from "../lib/secrets.mjs";
 
-const ROOT = fileURLToPath(new URL("../../", import.meta.url));        // Portfolio-astro/
-const REPO = join(ROOT, "..");
+const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const ok = (m) => console.log("ok " + m);
 
 // ---- 1. headers sent with every page ----
@@ -29,19 +28,19 @@ assert.match(all["permissions-policy"], /camera=\(\)/); assert.match(all["permis
 const csp = Object.fromEntries(all["content-security-policy"].split(";").map((d) => d.trim()).filter(Boolean).map((d) => { const [k, ...v] = d.split(/\s+/); return [k, v]; }));
 assert.deepEqual(csp["default-src"], ["'self'"], "default-src is self only");
 for (const d of ["script-src", "style-src"]) { assert.ok(csp[d], `${d} is set`); assert.ok(!csp[d].some((s) => /unsafe-inline|unsafe-eval|\*|^https?:$/.test(s)), `${d} on every page allows no inline code, eval or wildcards`); }
-assert.ok(csp["base-uri"]?.includes("'self'") && csp["form-action"]?.includes("'self'") && csp["frame-ancestors"]?.includes("'self'"), "base-uri, form-action and frame-ancestors are limited to this site");
+assert.ok(csp["base-uri"]?.includes("'self'") && csp["form-action"]?.includes("'self'") && csp["frame-ancestors"]?.includes("'none'"), "base-uri, form-action and frame-ancestors are limited");
 for (const [d, vals] of Object.entries(csp)) assert.ok(!vals.some((v) => v === "*" || v === "http:"), `${d} has no wildcard or plain http`);
 // Only the content editor may loosen the policy, and only under its own path.
 const loose = Object.entries(blocks).filter(([k, v]) => /unsafe-/.test(v["content-security-policy"] || ""));
-assert.deepEqual(loose.map(([k]) => k), ["/Photography-Studio/admin/*"], "unsafe-inline / unsafe-eval appear only on the editor path");
+assert.deepEqual(loose.map(([k]) => k), ["/admin/*"], "unsafe-inline / unsafe-eval appear only on the editor path");
 ok("headers: nosniff, framing, HSTS, strict CSP on every page, editor the only exception");
 
 // ---- 2. no secrets in tracked files ----
-const files = execFileSync("git", ["ls-files", "-z"], { cwd: REPO, encoding: "utf8" }).split("\0").filter(Boolean);
+const files = execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf8" }).split("\0").filter(Boolean);
 const found = [];
 for (const f of files) {
   if (/\.(png|jpe?g|webp|gif|ico|woff2?|pdf|zip|mp4)$/i.test(f)) continue;
-  const p = join(REPO, f);
+  const p = join(ROOT, f);
   if (!existsSync(p)) continue;
   const text = readFileSync(p, "utf8");
   if (f.endsWith("tools/lib/secrets.mjs")) continue;
@@ -61,7 +60,7 @@ assert.deepEqual(risky, [], "no env or key files are committed");
 ok("no .env or key files committed");
 
 // ---- 4. workflows: least privilege, no untrusted input in shell, no pull_request_target ----
-const WF = join(REPO, ".github", "workflows");
+const WF = join(ROOT, ".github", "workflows");
 for (const f of readdirSync(WF).filter((x) => /\.ya?ml$/.test(x))) {
   const t = readFileSync(join(WF, f), "utf8");
   assert.match(t, /^permissions:/m, `${f} sets top-level permissions (least privilege)`);

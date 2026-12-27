@@ -1,6 +1,8 @@
 // Online booking and print orders. Everything here is optional: if /api is
 // not available (no server, no Stripe keys), the page keeps its plain request
 // form and the wall preview, and nothing looks broken.
+import { link } from "../core.js";
+
 export class Booking {
   static async attach(form) {
     if (!form) return null;
@@ -100,10 +102,9 @@ export class Booking {
     });
   }
 
-  // Sends the plain request through the site's own email function. If that
-  // fails for any reason, the form is submitted the normal way (Netlify Forms).
+  // Sends the plain request without leaving the page. If this script does not run,
+  // the browser posts the form to the same address and lands on the same page.
   async send(e) {
-    if (this.fallback) return;
     e.preventDefault();
     const f = this.form.elements;
     const button = this.form.querySelector('button[type="submit"]');
@@ -115,18 +116,14 @@ export class Booking {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: f.name.value, email: f.email.value, session: f.session.value, date: f.date.value, slot: f.slot?.value || "", location: this.place?.value || "", message: f.message.value, "bot-field": f["bot-field"]?.value || "" }),
       });
-      if (res.ok) { location.assign(this.form.getAttribute("action")); return; }
-      // Function missing (404/405): use the normal form post. Any other failure: say so, do not lose the visitor on a 404 page.
-      if (res.status === 404 || res.status === 405) throw new Error("no-function");
-      let reason = "";
-      try { const j = await res.json(); reason = j.reason || ""; if (j.error === "slow-down") reason = "too many attempts, please try later"; } catch {}
-      this.msg.textContent = `We could not send your request${reason ? ` (${reason})` : ""}. Please try again in a moment.`;
-      button.disabled = false;
-    } catch (err) {
-      if (err.message !== "no-function" && !(err instanceof TypeError)) { button.disabled = false; return; }
-      this.fallback = true;
-      this.form.requestSubmit();
+      if (res.ok) { location.assign(link("thanks/")); return; }
+      const { error } = await res.json().catch(() => ({}));
+      const reason = error === "slow-down" ? " (too many attempts)" : "";
+      this.msg.textContent = `We could not send your request${reason}. Please try again in a minute.`;
+    } catch {
+      this.msg.textContent = "We could not send your request. Check your connection and try again.";
     }
+    button.disabled = false;
   }
 
   problem() {

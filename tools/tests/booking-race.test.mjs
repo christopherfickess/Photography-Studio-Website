@@ -1,10 +1,10 @@
-// Two people at the same moment, and the money paths around them. The store here behaves like Netlify Blobs:
+// Two people at the same moment, and the money paths around them. The store here behaves like worker/store.mjs:
 // conditional writes (onlyIfMatch / onlyIfNew) that fail when someone else wrote first.
 import assert from "node:assert/strict";
-import { catalog } from "../../netlify/functions/lib/catalog.mjs";
+import { catalog } from "../../worker/catalog.mjs";
 catalog.packages = { "Half day": { amount: 600, deposit: 150 } };
 Object.assign(catalog.booking, { minLeadDays: 7, closedWeekdays: [], blockedDates: [], refundFullDays: 14, slots: [] });
-import { createCheckout, handleStripeEvent, manageAct, manageToken, handleRefund, update } from "../../netlify/functions/lib/studio.mjs";
+import { createCheckout, handleStripeEvent, manageAct, manageToken, handleRefund, update } from "../../worker/studio.mjs";
 
 const NOW = Date.parse("2026-11-06T12:00:00Z");
 const ok = (m) => console.log("ok " + m);
@@ -24,8 +24,8 @@ const blobs = () => {
   };
 };
 const tick = () => new Promise((r) => setTimeout(r, Math.random() * 3));
-const env = { STRIPE_SECRET_KEY: "sk_test", RESEND_API_KEY: "re", EMAIL_FROM: "a@b.co", OWNER_EMAIL: "o@b.co", STATS_TOKEN: "x".repeat(20) };
 const mails = [], refunds = [];
+const env = { STRIPE_SECRET_KEY: "sk_test", RESEND_API_KEY: "re", BOOKINGS_FROM: "a@b.co", CONTACT_TO: "o@b.co", STATS_TOKEN: "x".repeat(20), CONTACT_EMAIL: { send: async (mail) => void mails.push({ ...mail, to: [mail.to], reply_to: mail.replyTo }) }, CONTACT_FROM: "site@b.co", RESEND_URL: "https://api.resend.com/emails", STRIPE_URL: "https://api.stripe.com/v1" };
 let sessions = 0;
 const fetchMock = async (url, opt) => {
   if (url.includes("checkout/sessions")) { await tick(); return { ok: true, json: async () => ({ id: "cs_" + ++sessions, url: "https://pay.test/" + sessions }) }; }

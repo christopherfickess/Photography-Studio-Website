@@ -3,15 +3,15 @@
 # Photos are added with the photo tool (see HANDOVER.md), not here.
 backend:
   name: github
-  repo: christopherfickess/webappcollection
-  branch: redesign/rails-nav-theme   # change to main when the site goes live
-  # base_url and auth_endpoint come from admin/init.js (generated at build from services.config.json)
+  repo: christopherfickess/Photography-Studio-Website
+  branch: main
+  # base_url and auth_endpoint come from admin/init.js (written by tools/build-admin.mjs)
 publish_mode: editorial_workflow   # each edit becomes a pull request (Draft > In review > Ready); publishing merges it
-site_url: /Photography-Studio/
-display_url: /Photography-Studio/
+site_url: /
+display_url: /
 locale: en
-media_folder: Portfolio-astro/public/Photography-Studio/img/uploads
-public_folder: /Photography-Studio/img/uploads
+media_folder: public/img/uploads
+public_folder: /img/uploads
 
 collections:
   - name: pages
@@ -19,7 +19,7 @@ collections:
     files:
       - name: site
         label: Business, menu, colours
-        file: Portfolio-astro/public/Photography-Studio/content/site.json
+        file: content/site.json
         format: json
         fields:
           - { name: name, label: Business name, widget: string }
@@ -74,7 +74,7 @@ collections:
             fields: [{ name: label, label: Label, widget: string }, { name: href, label: Link, widget: string }]
       - name: hero
         label: Top of the page
-        file: Portfolio-astro/public/Photography-Studio/content/hero.json
+        file: content/hero.json
         format: json
         fields:
           - name: image
@@ -95,7 +95,7 @@ collections:
             fields: [{ name: label, label: Label, widget: string }, { name: href, label: Link, widget: string }]
       - name: about
         label: About
-        file: Portfolio-astro/public/Photography-Studio/content/about.json
+        file: content/about.json
         format: json
         fields:
           - { name: title, label: Title, widget: string }
@@ -112,7 +112,7 @@ collections:
             fields: [{ name: title, label: Heading, widget: string }, { name: text, label: Text, widget: text }]
       - name: packages
         label: Packages and deposits
-        file: Portfolio-astro/public/Photography-Studio/content/packages.json
+        file: content/packages.json
         format: json
         fields:
           - name: items
@@ -128,7 +128,7 @@ collections:
               - { name: featured, label: Highlight this package, widget: boolean, default: false }
       - name: print-sizes
         label: Print sizes and prices
-        file: Portfolio-astro/public/Photography-Studio/content/print-sizes.json
+        file: content/print-sizes.json
         format: json
         fields:
           - name: items
@@ -141,7 +141,7 @@ collections:
               - { name: price, label: Price (dollars), widget: number, value_type: int, min: 1 }
       - name: booking
         label: Booking rules
-        file: Portfolio-astro/public/Photography-Studio/content/booking.json
+        file: content/booking.json
         format: json
         fields:
           - { name: minLeadDays, label: Minimum days notice, widget: number, value_type: int, min: 0 }
@@ -171,7 +171,7 @@ collections:
           - { name: depositNote, label: Deposit explanation, widget: text }
       - name: testimonials
         label: Kind words (real client quotes only)
-        file: Portfolio-astro/public/Photography-Studio/content/testimonials.json
+        file: content/testimonials.json
         format: json
         fields:
           - name: items
@@ -185,7 +185,7 @@ collections:
               - { name: detail, label: Detail (for example, Wedding, 2026), widget: string, required: false }
       - name: faq
         label: Questions
-        file: Portfolio-astro/public/Photography-Studio/content/faq.json
+        file: content/faq.json
         format: json
         fields:
           - name: items
@@ -194,7 +194,7 @@ collections:
             fields: [{ name: q, label: Question, widget: string }, { name: a, label: Answer, widget: text }]
       - name: day
         label: A day on a session
-        file: Portfolio-astro/public/Photography-Studio/content/day.json
+        file: content/day.json
         format: json
         fields:
           - name: items
@@ -206,7 +206,7 @@ collections:
               - { name: text, label: Text, widget: text }
       - name: photos
         label: Photo titles and descriptions
-        file: Portfolio-astro/public/Photography-Studio/content/photos.json
+        file: content/photos.json
         format: json
         fields:
           - name: sets
