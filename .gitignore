@@ -1,0 +1,14 @@
+node_modules/
+.wrangler/
+.dev.vars
+.DS_Store
+.vscode/
+
+# reports written by the checks
+quality-report.md
+lighthouse.json
+
+# written by tools/build-admin.mjs
+public/admin/decap-cms.js
+public/admin/boot.js
+public/admin/init.js
