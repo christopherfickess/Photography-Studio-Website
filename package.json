@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "dev": "npm run build && node tools/quality/serve.mjs",
-    "build": "node tools/build-content.mjs && node tools/build-admin.mjs && node tools/build-seo.mjs",
+    "build": "node tools/build-content.mjs && node tools/build-admin.mjs && node tools/copy-vendor.mjs && node tools/build-seo.mjs",
     "preview": "npm run build && wrangler d1 migrations apply DB --local && wrangler dev --port 8787 --host localhost:8787 --upstream-protocol http",
     "deploy": "node tools/deploy.mjs",
     "check:fast": "npm test && npm run security:site && npm run integrity",
@@ -15,9 +15,10 @@
     "themes": "node tools/quality/theme-matrix.mjs",
     "behavior": "node tools/tests/behavior.mjs",
     "booking": "node tools/tests/booking.mjs",
+    "accounts": "node tools/tests/accounts.mjs",
     "quality": "node tools/quality/check.mjs",
     "lighthouse": "node tools/quality/lighthouse.mjs",
-    "check:all": "npm run build && npm run check:fast && npm run themes && npm run behavior && npm run booking && npm run quality && npm run lighthouse"
+    "check:all": "npm run build && npm run check:fast && npm run themes && npm run behavior && npm run booking && npm run accounts && npm run quality && npm run lighthouse"
   },
   "devDependencies": {
     "axe-core": "^4.14.0",
@@ -29,5 +30,10 @@
   },
   "overrides": {
     "trim": "0.0.3"
+  },
+  "dependencies": {
+    "@simplewebauthn/server": "^14.2.1",
+    "libheif-js": "^1.23.7",
+    "uqr": "^0.1.3"
   }
 }

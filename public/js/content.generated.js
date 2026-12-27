@@ -106,6 +106,10 @@ export default {
     "footnote": "A website template by Chris Fickess. The business, prices, and photos are placeholders.",
     "links": [
       {
+        "label": "Your account",
+        "href": "account/"
+      },
+      {
         "label": "Privacy",
         "href": "privacy/"
       },

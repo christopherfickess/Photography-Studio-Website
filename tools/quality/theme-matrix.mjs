@@ -1,5 +1,5 @@
 // Accessibility (axe, WCAG 2 A/AA, including colour contrast) in the browser's light and dark mode,
-// on the front page and one other page. Serves public/ with the real security headers.
+// on the front page, a text page and the account page. Serves public/ with the real security headers.
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright-core";
@@ -10,7 +10,7 @@ await new Promise((r) => setTimeout(r, 1500));
 const axeSource = readFileSync("node_modules/axe-core/axe.min.js", "utf8");
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ["--no-sandbox"] });
 
-const jobs = ["/", "/privacy/"].flatMap((path) => ["light", "dark"].map((colorScheme) => ({ label: `${path} ${colorScheme} mode`, path, colorScheme })));
+const jobs = ["/", "/privacy/", "/account/"].flatMap((path) => ["light", "dark"].map((colorScheme) => ({ label: `${path} ${colorScheme} mode`, path, colorScheme })));
 
 const failures = [];
 try {

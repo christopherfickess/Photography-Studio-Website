@@ -13,6 +13,7 @@ Check this list before a template goes to a client. A client site should ship on
 | Frank Ruhl Libre | `fonts/frank-ruhl-libre-*.woff2` | SIL Open Font License 1.1 (Google Fonts). Confirm before shipping. |
 | Great Vibes | `fonts/great-vibes.woff2` | SIL Open Font License 1.1 (Google Fonts). Trimmed to Latin letters to save weight. Confirm before shipping. |
 | Code | everything else | Written for this template. |
+| HEIC photo converter | `js/vendor/libheif.js` (copied from the `libheif-js` npm package at build) | LGPL-3.0. Used as shipped, with its licence beside it; it is not committed to the repository. |
 | Editor | `admin/decap-cms.js` (copied from the `decap-cms` npm package at build) | Apache License 2.0. Used as shipped; it is not committed to the repository. |
 
 The font licences above are from memory of the Google Fonts listings; verify them and keep a copy of each licence text with a client's site if the licence asks for it.

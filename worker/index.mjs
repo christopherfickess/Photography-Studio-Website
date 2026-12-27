@@ -1,10 +1,15 @@
 // The site's server code. Cloudflare sends /api/* here (see run_worker_first in wrangler.jsonc),
 // serves every other path from public/, and runs scheduled() once a day.
+import { handleAccount } from "./account/index.js";
+import { rememberRequest } from "./account/saved.js";
 import { catalog } from "./catalog.mjs";
 import { begin, finish } from "./oauth.mjs";
 import { d1Store } from "./store.mjs";
 import { alertOwner, availability, collect, createCheckout, exportData, handleRequest, handleStripeEvent, json, manageAct, manageView, reportError, sameOrigin, sendReminders, stats, tokenOk, verifySignature } from "./studio.mjs";
 import { quoteTravel } from "./travel.mjs";
+
+// Cloudflare runs this one by itself (see durable_objects in wrangler.jsonc).
+export { PasswordHasher } from "./account/hasher.js";
 
 const dependencies = (env, origin) => ({ env, origin, store: d1Store(env.DB), fetch: (url, options) => fetch(url, options), now: Date.now() });
 
@@ -54,7 +59,9 @@ async function takeRequest(request, deps) {
   if (await tooMany(deps.env.FORM_RATE_LIMIT, request)) return answer(json(429, { error: "slow-down" }));
   const body = plainForm ? Object.fromEntries(new URLSearchParams(await request.text())) : await readJson(request);
   if (!body) return answer(json(400, { error: "bad-json" }));
-  return answer(await handleRequest(body, deps));
+  const response = await handleRequest(body, deps);
+  if (!response.ok || body["bot-field"]) return answer(response);
+  return answer(json(200, { ok: true, saved: await rememberRequest(request, deps.env, body) }));
 }
 
 async function manage(request, deps) {
@@ -138,8 +145,9 @@ const ROUTES = {
 };
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const { origin, pathname } = new URL(request.url);
+    if (pathname === "/api/account" || pathname.startsWith("/api/account/")) return handleAccount(request, env, ctx);
     const route = Object.hasOwn(ROUTES, pathname) ? ROUTES[pathname] : null;
     if (!route) return json(404, { error: "not-found" });
     if (!route.methods.includes(request.method)) return json(405, { error: "wrong-method" });

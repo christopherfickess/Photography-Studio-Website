@@ -5,7 +5,9 @@ online booking with deposits. It is a design template, so the business and its
 prices are placeholders.
 
 It is plain HTML, CSS and JavaScript component classes, plus a Cloudflare
-Worker that takes bookings, payments and visitor counts. The packages in
+Worker that takes bookings, payments and visitor counts, and runs the demo customer
+accounts. Two packages run in the Worker: `@simplewebauthn/server` checks passkeys and
+`uqr` draws a QR code. `libheif-js` opens HEIC photos in the browser. The others in
 `package.json` are only for the content editor, building, checking and deploying.
 
 [docs/HANDOVER.md](docs/HANDOVER.md) is the owner's guide: changing words, prices and photos.
@@ -35,13 +37,13 @@ Pick one of the two ways below. The pipeline is the easier one. Both need
 ### With the pipeline (recommended)
 
 `.github/workflows/deploy.yml` runs on every merge to `main`. It builds and
-checks the site, creates the bookings database, turns on email sending for the
+checks the site, creates the database, turns on email sending for the
 domain, registers your inbox, and deploys. The deploy creates the web address
 with its DNS record and certificate. Setup only adds what is missing, so it is
 safe to run again.
 
 1. **Create a Cloudflare API token.** Open [this link](https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_routes%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22dns%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22zone%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22account_settings%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22d1%22%2C%22type%22%3A%22edit%22%7D%5D&accountId=%2A&zoneId=all&name=Photography%20Studio%20deploy),
-   which fills in the first six permissions, and add the two Email ones yourself.
+   which fills in the first six permissions, and add the last three yourself.
    Under Zone Resources, choose only `starlight-dogfood.me`. If you saved the
    travel site's token, you can use that one instead: it has everything this needs.
 
@@ -52,9 +54,14 @@ safe to run again.
    | Zone | Workers Routes | Edit | Connect the address |
    | Zone | DNS | Edit | Add DNS records |
    | Zone | Zone | Read | Find the domain |
-   | Account | D1 | Edit | Create and update the bookings database |
+   | Account | D1 | Edit | Create and update the database for bookings and accounts |
    | Account | **Email Sending** | Edit | Turn on the emails to you |
    | Account | **Email Routing Addresses** | Edit | Register your inbox |
+   | Account | **Turnstile** | Edit | Create the bot check for sign-up (optional) |
+
+   To add a permission to a token you already have, open
+   [API Tokens](https://dash.cloudflare.com/profile/api-tokens), choose **...** >
+   **Edit** beside it, and save. The token itself stays the same.
 
 2. **Add two secrets** in [this repository's Actions secrets](https://github.com/christopherfickess/Photography-Studio-Website/settings/secrets/actions):
    - `CLOUDFLARE_API_TOKEN`: the token from step 1
@@ -72,7 +79,7 @@ The site works without these. Add the secrets in the same place, then run the pi
 
 | What it turns on | Secret | Where it comes from |
 | --- | --- | --- |
-| Emails to clients | `RESEND_API_KEY` | Add `photography.starlight-dogfood.me` under [Domains](https://resend.com/domains) in Resend, then make a key with sending access to it. The sender is `BOOKINGS_FROM` in `wrangler.jsonc`. |
+| Emails to clients about bookings and accounts | `RESEND_API_KEY` | Add `photography.starlight-dogfood.me` under [Domains](https://resend.com/domains) in Resend, then make a key with sending access to it. The free plan allows three domains. The senders are `BOOKINGS_FROM` and `ACCOUNT_FROM` in `wrangler.jsonc`. |
 | Deposits and print orders | `STRIPE_SECRET_KEY` | [API keys](https://dashboard.stripe.com/test/apikeys) in Stripe. The pipeline sets up the payment notices. Turn on client emails too: the link to change or cancel a booking is in them. |
 | Visitor counts at `/admin/stats.html` | `STATS_TOKEN` | A password you make up, 16 characters or more. |
 | Content editor at `/admin/` | `OAUTH_GITHUB_CLIENT_ID`, `OAUTH_GITHUB_CLIENT_SECRET` | A [new OAuth app](https://github.com/settings/applications/new) in GitHub, with the callback URL `https://photography.starlight-dogfood.me/api/oauth/callback`. |
@@ -92,7 +99,7 @@ so the site isn't deployed twice.
 2. **Email:** in Cloudflare under Compute > Email Service, turn on Email
    Sending for `starlight-dogfood.me`, and add your inbox under Email Routing >
    Destination Addresses. Skip this if the portfolio already uses both.
-3. **Bookings database:** run `npx wrangler d1 create photography-studio` once.
+3. **Database:** run `npx wrangler d1 create photography-studio` once.
    The build's API token also needs Account > D1 > Edit.
 4. **Connect this repository:** Workers & Pages > Create application > GitHub,
    then choose this repository.
@@ -114,12 +121,44 @@ Change `pattern` under `routes` in `wrangler.jsonc`, run `npm run build`, and
 commit the result. The domain has to be in the same Cloudflare account. The
 editor's OAuth app needs the new callback URL.
 
+## Customer accounts
+
+Demo accounts only. They work like the travel site's, and the two share most of their
+code: `worker/account/` and the `account-*`, `security-settings`, `passkeys`, `password-box`
+and `field-errors` scripts. When you fix something there, fix it on the other site too.
+`worker/account/site.js` and `worker/account/saved.js` hold what is different here. Users
+are separate: an account on one site doesn't work on the other.
+
+- **Signing up** asks for a username, an email address and a password twice, or a passkey
+  instead. Name, phone and home city are optional. Ten one-time backup codes follow, and then
+  a PIN by email. Only a confirmed address can sign in or reset a password.
+- **Passwords** are 12 characters or more, and are stored as salted scrypt hashes. A Durable
+  Object does the hashing (`worker/account/hasher.js`), because the free plan gives a normal
+  request too little time. After ten wrong ones in 15 minutes a username has to wait.
+- **Passkeys** only work on the web address they were made on, so changing the address
+  means everyone needs a new one.
+- **Security settings:** password, passkeys, signed-in devices, an optional authenticator
+  app, new backup codes, downloading the data and deleting the account. Changes there need a
+  sign-in from the last ten minutes.
+- **Bots.** Signing up needs Cloudflare Turnstile, which is free. The pipeline creates it.
+  Without the Turnstile permission it warns, and sign-up works without the check.
+- **Emails** go through Resend. Without `RESEND_API_KEY` none are sent and the rest works.
+  `DAILY_TOTAL` in `worker/account/site.js` keeps room for the booking emails in the free
+  plan's 100 a day.
+- **Saved photos and requests.** Gallery photos can be saved with notes. Booking requests
+  sent while signed in are listed, without the name, email or message.
+
+To change the database, add a file to `migrations/` with the next number. Never edit one
+that has been deployed. `npm run accounts` tests all of it in a browser with a pretend
+fingerprint reader.
+
 ## Structure
 
 ```
 content/                  words, prices, photo list and booking rules; edit these
 public/                   the site, published as it is
   index.html              home: gallery, print preview, packages, booking form
+  account/                customer accounts and their security settings
   manage/                 where a client moves, cancels or pays for a booking
   thanks/, privacy/, terms/, 404.html
   admin/                  the content editor (Decap CMS) and visitor counts
@@ -128,10 +167,11 @@ public/                   the site, published as it is
 worker/                   server code
   index.mjs               every /api/ address, and the daily reminders
   studio.mjs              bookings, payments, emails and counts
+  account/                customer accounts
   travel.mjs              the travel fee estimate
   oauth.mjs               the content editor's sign-in
   store.mjs               reads and writes the database
-migrations/               the bookings database, one file per change
+migrations/               the database, one file per change
 wrangler.jsonc            Cloudflare settings: address, email senders, rate limits
 .github/workflows/        deploy.yml deploys main, quality.yml checks pull requests
 tools/                    build scripts, Cloudflare setup, photo tool and checks

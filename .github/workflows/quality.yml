@@ -39,6 +39,8 @@ jobs:
         run: npm run behavior
       - name: Booking, from the form to a paid deposit (real Worker and database, pretend Stripe and email)
         run: npm run booking
+      - name: Accounts, with a real passkey and database (run on this machine)
+        run: npm run accounts
       - name: Every page at three widths (errors, images, sideways scroll, accessibility)
         run: npm run quality
       - name: Lighthouse (mobile)

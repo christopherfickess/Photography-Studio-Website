@@ -7,7 +7,7 @@ export const SITE = {
   lighthouse: ["/", "/privacy/"],
   minimum: {},
   // Links whose # part is read by a script, so no element has that id.
-  scriptAnchors: [],
+  scriptAnchors: ["/account/#sign-up", "/account/#sign-in"],
   // The most a page may download at 1440 px, with every image loaded.
   budgetKB: 500,
   // The home page is a photo gallery and its photos rotate: 850 to 1250 KB.
@@ -21,6 +21,7 @@ const API_ANSWERS = {
   "/api/availability": { configured: true, payments: true, minLeadDays: 7, closedWeekdays: [0], unavailable: ["2099-01-05"], depositNote: "Deposit is credited to your final balance.", slots: ["Morning", "Afternoon"], travelNote: "Travel over 60 miles is quoted first.", travel: { homeBase: "Oklahoma City, OK", freeMiles: 60 } },
   "/api/manage": { date: "2099-02-02", package: "Half day", deposit: 150, balance: 450, balancePaid: false, canRefund: true, refundFullDays: 14, rescheduled: false, payments: true },
   "/api/collect": {},
+  "/api/account": { signedIn: false }, // a signed-out visitor
 };
 export function apiAnswer(url) {
   const path = Object.keys(API_ANSWERS).find((start) => url.startsWith(start));

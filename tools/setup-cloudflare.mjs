@@ -1,13 +1,14 @@
 // Prepares Cloudflare, and Stripe if there is a key for it, before a deploy. Run by .github/workflows/deploy.yml.
 //   1. Finds the account that holds the site's domain, for the deploy step.
-//   2. Creates the free database for bookings.
+//   2. Creates the free database for bookings and customer accounts.
 //   3. Turns on email sending for that domain. Cloudflare adds its DNS records.
 //   4. Registers the owner's inbox. Cloudflare then emails that inbox a
 //      link, which its owner has to click once.
 //   5. Makes the secret that signs clients' booking links, once.
 //   6. Tells Stripe where to send payment notices, once.
+//   7. Creates the free bot check for sign-up.
 // It reads first and only adds what is missing, so running it again is safe.
-// A problem with email is reported as a warning and does not stop the deploy.
+// A problem with email or the bot check is reported as a warning and does not stop the deploy.
 // Any other problem does, and the site stays as it was.
 import { randomBytes } from "node:crypto";
 import { appendFileSync } from "node:fs";
@@ -68,6 +69,15 @@ async function registerInbox(call, accountId, inbox, log, warn) {
   else warn("One click left: open the email Cloudflare sent to your CONTACT_TO inbox and confirm the address. Booking requests can't arrive until you do.");
 }
 
+// Returns the keys of the bot check. The secret is never printed.
+async function setUpBotCheck(call, accountId, name, host, log) {
+  const widgetsPath = `/accounts/${accountId}/challenges/widgets`;
+  const existing = ((await call(`${widgetsPath}?per_page=50`)) || []).find((candidate) => candidate.name === name);
+  const { sitekey, secret } = existing ? await call(`${widgetsPath}/${existing.sitekey}`) : await call(widgetsPath, { name, domains: [host], mode: "managed" });
+  log(existing ? "The bot check is there." : `Created the bot check for ${host}.`);
+  return { sitekey, secret };
+}
+
 // The names of the secrets the site already has. Cloudflare never shows their values.
 async function existingSecrets(call, accountId, worker) {
   try {
@@ -109,8 +119,8 @@ export async function setUpStripe({ call, host, siteHasSecret, log }) {
   return secret;
 }
 
-// Returns the account's id and the secrets the site already has.
-export async function setUpCloudflare({ call, domain, worker, database, inbox, log, warn }) {
+// Returns the account's id, the secrets the site already has and, if it could be set up, the bot check's keys.
+export async function setUpCloudflare({ call, domain, host, worker, database, inbox, log, warn }) {
   const [zone] = (await call(`/zones?name=${domain}`)) || [];
   if (!zone) throw new Error(`The API token can't see ${domain}. Check that the token's zone and account settings include it.`);
 
@@ -129,7 +139,13 @@ export async function setUpCloudflare({ call, domain, worker, database, inbox, l
   } else {
     warn("The CONTACT_TO secret is not set, so the booking form won't work yet.");
   }
-  return { accountId: zone.account.id, siteSecrets: await existingSecrets(call, zone.account.id, worker) };
+  let botCheck;
+  try {
+    botCheck = await setUpBotCheck(call, zone.account.id, `${database} sign-up`, host, log);
+  } catch (error) {
+    warn(`Sign-up has no bot check from this run. Add the permission Account > Turnstile > Edit to the API token at https://dash.cloudflare.com/profile/api-tokens, then run this again. ${error.message}`);
+  }
+  return { accountId: zone.account.id, siteSecrets: await existingSecrets(call, zone.account.id, worker), botCheck };
 }
 
 async function main() {
@@ -139,9 +155,10 @@ async function main() {
   if (/^[sr]k_live_/.test(stripeKey || "") && GO_LIVE !== "true") throw new Error("STRIPE_SECRET_KEY is a live key, which takes real money. To allow that, set the repository variable GO_LIVE to true. Nothing was deployed.");
   const { unstable_readConfig: readConfig } = await import("wrangler");
   const config = readConfig({ config: "wrangler.jsonc" });
-  const { accountId, siteSecrets } = await setUpCloudflare({
+  const { accountId, siteSecrets, botCheck } = await setUpCloudflare({
     call: cloudflareClient(CLOUDFLARE_API_TOKEN),
     domain: config.vars.CONTACT_FROM.split("@")[1],
+    host: config.routes[0].pattern,
     worker: config.name,
     database: config.d1_databases[0].database_name,
     inbox: CONTACT_TO?.trim(),
@@ -149,7 +166,7 @@ async function main() {
     warn: (message) => console.log(`::warning::${message}`),
   });
 
-  const made = {};
+  const made = botCheck?.secret ? { TURNSTILE_SITE_KEY: botCheck.sitekey, TURNSTILE_SECRET: botCheck.secret } : {};
   if (!siteSecrets.includes("MANAGE_SECRET")) made.MANAGE_SECRET = randomBytes(32).toString("hex");
   if (stripeKey && GITHUB_ENV) made.STRIPE_WEBHOOK_SECRET = await setUpStripe({ call: stripeClient(stripeKey), host: config.routes[0].pattern, siteHasSecret: siteSecrets.includes("STRIPE_WEBHOOK_SECRET"), log: console.log });
 

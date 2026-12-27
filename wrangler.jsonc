@@ -3,7 +3,7 @@
   "name": "photography-studio", // the project in Cloudflare must have the same name
   "main": "worker/index.mjs",
   "compatibility_date": "2026-12-01",
-  "compatibility_flags": ["nodejs_compat"], // node:crypto and Buffer, for signatures and calendar files
+  "compatibility_flags": ["nodejs_compat"], // node:crypto and Buffer, for signatures, passwords and calendar files
 
   // The site's address. The build uses it for canonical links, link previews, the sitemap,
   // the editor's sign-in and links in emails. The first deploy creates its DNS record and certificate.
@@ -28,24 +28,32 @@
   "send_email": [{ "name": "CONTACT_EMAIL", "allowed_sender_addresses": ["photography@starlight-dogfood.me"] }],
   "vars": {
     "CONTACT_FROM": "photography@starlight-dogfood.me",
-    // Emails to clients go through Resend, because Cloudflare's free plan can't email them.
+    // Emails to clients, about bookings and accounts, go through Resend, because Cloudflare's free plan can't email them.
     // The domain has to be verified there.
     "BOOKINGS_FROM": "bookings@photography.starlight-dogfood.me",
     "RESEND_URL": "https://api.resend.com/emails",
-    "STRIPE_URL": "https://api.stripe.com/v1"
+    "ACCOUNT_FROM": "account@photography.starlight-dogfood.me",
+    "STRIPE_URL": "https://api.stripe.com/v1",
+    "TURNSTILE_URL": "https://challenges.cloudflare.com/turnstile/v0/siteverify"
   },
-  // Per visitor and minute: 5 booking forms or checkouts, 30 lookups. The ids are unique in the Cloudflare account.
+  // Per visitor and minute: 5 booking forms or checkouts, 30 lookups, 30 account requests. The ids are unique in the Cloudflare account.
   "ratelimits": [
     { "name": "FORM_RATE_LIMIT", "namespace_id": "1004", "simple": { "limit": 5, "period": 60 } },
-    { "name": "LOOKUP_RATE_LIMIT", "namespace_id": "1005", "simple": { "limit": 30, "period": 60 } }
+    { "name": "LOOKUP_RATE_LIMIT", "namespace_id": "1005", "simple": { "limit": 30, "period": 60 } },
+    { "name": "ACCOUNT_RATE_LIMIT", "namespace_id": "1006", "simple": { "limit": 30, "period": 60 } }
   ],
 
-  // Bookings (worker/store.mjs), in Cloudflare's free database. It is found by its name.
+  // Bookings (worker/store.mjs) and customer accounts (worker/account/), in Cloudflare's free database. It is found by its name.
   // tools/setup-cloudflare.mjs creates it, and tools/deploy.mjs applies the files in migrations/.
   "d1_databases": [{ "binding": "DB", "database_name": "photography-studio", "migrations_dir": "migrations" }],
+
+  // Hashes passwords (worker/account/hasher.js). It stores nothing, and the free plan includes it.
+  "durable_objects": { "bindings": [{ "name": "PASSWORD_HASHER", "class_name": "PasswordHasher" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PasswordHasher"] }],
 
   "observability": { "enabled": true }
 
   // Secrets never go in this file. They come from GitHub (see .github/workflows/deploy.yml), except
-  // MANAGE_SECRET and STRIPE_WEBHOOK_SECRET, which tools/setup-cloudflare.mjs makes.
+  // MANAGE_SECRET, STRIPE_WEBHOOK_SECRET, and the bot check's TURNSTILE_SITE_KEY and TURNSTILE_SECRET,
+  // which tools/setup-cloudflare.mjs makes.
 }

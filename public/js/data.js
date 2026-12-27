@@ -17,6 +17,7 @@ export const content = {
     // Where the site is served from. Every link and image path is built
     // from this, so moving the site means changing one line.
     base: "/",
+    account: { label: "Your account", href: "account/", signUp: "Sign up", logIn: "Log in" },
     ...generated.site,
   },
   hero: generated.hero,
