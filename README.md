@@ -40,11 +40,10 @@ domain, registers your inbox, and deploys. The deploy creates the web address
 with its DNS record and certificate. Setup only adds what is missing, so it is
 safe to run again.
 
-1. **Cloudflare API token.** The travel site's token has everything this needs,
-   so use that one if you saved it. Otherwise open
-   [API Tokens](https://dash.cloudflare.com/profile/api-tokens), create a custom
-   token with these permissions, and under Zone Resources choose only
-   `starlight-dogfood.me`:
+1. **Create a Cloudflare API token.** Open [this link](https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_routes%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22dns%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22zone%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22account_settings%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22d1%22%2C%22type%22%3A%22edit%22%7D%5D&accountId=%2A&zoneId=all&name=Photography%20Studio%20deploy),
+   which fills in the first six permissions, and add the two Email ones yourself.
+   Under Zone Resources, choose only `starlight-dogfood.me`. If you saved the
+   travel site's token, you can use that one instead: it has everything this needs.
 
    | Scope | Permission | Access | Why |
    | --- | --- | --- | --- |
@@ -53,9 +52,9 @@ safe to run again.
    | Zone | Workers Routes | Edit | Connect the address |
    | Zone | DNS | Edit | Add DNS records |
    | Zone | Zone | Read | Find the domain |
-   | Account | Email Sending | Edit | Turn on the emails to you |
-   | Account | Email Routing Addresses | Edit | Register your inbox |
    | Account | D1 | Edit | Create and update the bookings database |
+   | Account | **Email Sending** | Edit | Turn on the emails to you |
+   | Account | **Email Routing Addresses** | Edit | Register your inbox |
 
 2. **Add two secrets** in [this repository's Actions secrets](https://github.com/christopherfickess/Photography-Studio-Website/settings/secrets/actions):
    - `CLOUDFLARE_API_TOKEN`: the token from step 1
