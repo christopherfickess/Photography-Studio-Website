@@ -9,7 +9,7 @@ let account;
 let messages;
 let warnings;
 beforeEach(() => {
-  account = { zones: [{ id: "zone1", account: { id: "account1" } }], databases: [], senders: [], secrets: null, inboxes: [], created: [] };
+  account = { zones: [{ id: "zone1", account: { id: "account1" } }], databases: [], senders: [], widgets: [], secrets: null, inboxes: [], created: [] };
   messages = [];
   warnings = [];
 });
@@ -36,6 +36,13 @@ async function call(path, body) {
     account.inboxes.push(inbox);
     return inbox;
   }
+  if (url.pathname.includes("/challenges/widgets")) {
+    if (body) {
+      account.widgets.push({ ...body, sitekey: "site-key" });
+      return { sitekey: "site-key", secret: "bot-secret" };
+    }
+    return url.pathname.endsWith("/site-key") ? { sitekey: "site-key", secret: "bot-secret" } : account.widgets;
+  }
   if (url.pathname.endsWith("/workers/scripts/site/secrets")) {
     if (account.secrets) return account.secrets;
     throw Object.assign(new Error("not found"), { status: 404 });
@@ -43,10 +50,13 @@ async function call(path, body) {
   throw new Error(`Unexpected call: ${path}`);
 }
 const run = (options) =>
-  setUpCloudflare({ call, domain: DOMAIN, worker: "site", database: "site-db", inbox: "owner@inbox.example", log: (text) => messages.push(text), warn: (text) => warnings.push(text), ...options });
+  setUpCloudflare({ call, domain: DOMAIN, host: `studio.${DOMAIN}`, worker: "site", database: "site-db", inbox: "owner@inbox.example", log: (text) => messages.push(text), warn: (text) => warnings.push(text), ...options });
+
+const botCheck = { sitekey: "site-key", secret: "bot-secret" };
 
 test("setup: a new account gets everything, and a second run changes nothing", async () => {
-  assert.deepEqual(await run(), { accountId: "account1", siteSecrets: [] });
+  assert.deepEqual(await run(), { accountId: "account1", siteSecrets: [], botCheck });
+  assert.deepEqual(account.widgets[0].domains, [`studio.${DOMAIN}`]);
   assert.deepEqual(account.databases, [{ name: "site-db" }]);
   assert.equal(account.senders[0].name, DOMAIN);
   assert.equal(account.inboxes.length, 1);
@@ -56,7 +66,7 @@ test("setup: a new account gets everything, and a second run changes nothing", a
   warnings = [];
   account.inboxes[0].verified = "2026-12-24";
   account.secrets = [{ name: "MANAGE_SECRET" }];
-  assert.deepEqual(await run(), { accountId: "account1", siteSecrets: ["MANAGE_SECRET"] });
+  assert.deepEqual(await run(), { accountId: "account1", siteSecrets: ["MANAGE_SECRET"], botCheck });
   assert.deepEqual(account.created, []);
   assert.deepEqual(warnings, []);
 });
@@ -86,9 +96,15 @@ test("setup: if the site's secrets can't be read, the run stops instead of repla
   await assert.rejects(run({ call: noList }), /server error/);
 });
 
-test("setup: the inbox address is never printed", async () => {
+test("setup: a token without the Turnstile permission only warns", async () => {
+  const noTurnstile = (path, body) => (path.includes("/challenges/") ? Promise.reject(new Error("Authentication error")) : call(path, body));
+  assert.deepEqual(await run({ call: noTurnstile }), { accountId: "account1", siteSecrets: [], botCheck: undefined });
+  assert.match(warnings.join(), /Turnstile > Edit/);
+});
+
+test("setup: the inbox address and the bot check's secret are never printed", async () => {
   await run();
-  assert.doesNotMatch([...messages, ...warnings].join(), /owner@/);
+  assert.doesNotMatch([...messages, ...warnings].join(), /owner@|bot-secret/);
 });
 
 test("stripe: the endpoint is made once, and replaced only if its secret was lost", async () => {

@@ -116,7 +116,11 @@ export class Booking {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: f.name.value, email: f.email.value, session: f.session.value, date: f.date.value, slot: f.slot?.value || "", location: this.place?.value || "", message: f.message.value, "bot-field": f["bot-field"]?.value || "" }),
       });
-      if (res.ok) { location.assign(link("thanks/")); return; }
+      if (res.ok) {
+        const { saved } = await res.json().catch(() => ({}));
+        location.assign(link(saved ? "thanks/?saved=1" : "thanks/"));
+        return;
+      }
       const { error } = await res.json().catch(() => ({}));
       const reason = error === "slow-down" ? " (too many attempts)" : "";
       this.msg.textContent = `We could not send your request${reason}. Please try again in a minute.`;
@@ -244,6 +248,7 @@ export class Thanks {
     const el = document.querySelector(".thanks p");
     if (!el) return;
     if (q.has("paid")) el.textContent = "Your deposit is paid and the date is held for you. A confirmation email is on its way.";
+    else if (q.has("saved")) el.append(" You can see it in your account too.");
     else if (q.has("order")) el.textContent = "Your print order is paid. A confirmation email is on its way.";
   }
 }

@@ -12,3 +12,6 @@ lighthouse.json
 public/admin/decap-cms.js
 public/admin/boot.js
 public/admin/init.js
+
+# written by tools/copy-vendor.mjs
+public/js/vendor/

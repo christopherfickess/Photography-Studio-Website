@@ -1,4 +1,5 @@
 import { Component, html, link, resolve } from "../core.js";
+import { callAccount } from "../lib/account-api.js";
 import { Photo } from "../lib/photo.js";
 
 // <fx-hero data-from="hero">  A full-screen photo with the fox in front
@@ -74,10 +75,11 @@ export class Gallery extends Component {
         ${photos.map(
           (p) => html`<figure class="shot" data-set="${p.set}" data-category="${p.category}">
             ${new Photo(p).tag({ className: "gallery-img", sizes: `calc(clamp(17rem, 62vh, 34rem) * ${(p.width / p.height).toFixed(3)})`, zoom: true })}
-            <figcaption>${p.title}</figcaption>
+            <figcaption><span>${p.title}</span><button class="save-photo" type="button" data-save="${p.file.replace("img/photos/", "")}" aria-label="Save ${p.title} to your account">Save</button></figcaption>
           </figure>`
         )}
       </div>
+      <p class="save-status" role="status"></p>
       <p class="gallery-empty" hidden>No photos in that combination yet. Try another collection or time of day.</p>
     `;
   }
@@ -105,6 +107,8 @@ export class Gallery extends Component {
         choose(chip);
         apply();
       }
+      const save = e.target.closest(".save-photo");
+      if (save) this.savePhoto(save);
       const btn = e.target.closest(".strip-btn");
       if (btn) strip.scrollBy({ left: Number(btn.dataset.dir) * strip.clientWidth * 0.8, behavior: "smooth" });
     });
@@ -114,6 +118,21 @@ export class Gallery extends Component {
     if (first) {
       choose(first);
       apply();
+    }
+  }
+
+  // The server is only asked when the button is pressed, so looking at photos makes no extra requests.
+  async savePhoto(button) {
+    const status = this.querySelector(".save-status");
+    button.disabled = true;
+    try {
+      await callAccount("/saved", { photo: button.dataset.save });
+      button.textContent = "Saved";
+      status.innerHTML = String(html`Saved to <a href="${link("account/")}">your account</a>.`);
+    } catch (error) {
+      status.innerHTML = String(error.code === "signed-out" ? html`<a href="${link("account/")}">Sign in or create an account</a> to save photos.` : html`${error.message}`);
+    } finally {
+      button.disabled = false;
     }
   }
 }

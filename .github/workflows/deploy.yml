@@ -7,7 +7,7 @@ name: Deploy
 # Repository secrets (README.md explains how to get each one):
 #   CLOUDFLARE_API_TOKEN  lets this pipeline work in your Cloudflare account
 #   CONTACT_TO            the inbox that receives booking requests
-#   RESEND_API_KEY        sends clients their emails (optional)
+#   RESEND_API_KEY        sends clients their emails about bookings and accounts (optional)
 #   STRIPE_SECRET_KEY     takes deposits and print orders (optional)
 #   STATS_TOKEN           a password of yours for the visitor counts (optional)
 #   OAUTH_GITHUB_CLIENT_ID, OAUTH_GITHUB_CLIENT_SECRET  sign-in for the content editor (optional)
