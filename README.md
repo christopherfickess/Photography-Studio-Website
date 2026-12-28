@@ -59,7 +59,7 @@ safe to run again.
    | Account | **Email Routing Addresses** | Edit | Register your inbox |
    | Account | **Turnstile** | Edit | Create the bot check for sign-up (optional) |
    | Zone | **Email Routing Rules** | Edit | Bring answers to your replies back to the admin page (optional) |
-   | Zone | **Zone Settings** | Edit | The same (optional) |
+   | Zone | **Zone Settings** | Edit | The same, unless you turn on Email Routing by hand (optional) |
 
    To add a permission to a token you already have, open
    [API Tokens](https://dash.cloudflare.com/profile/api-tokens), choose **...** >
@@ -178,7 +178,11 @@ session until the photos are delivered, and closes days for new bookings.
     in the table above and `RESEND_API_KEY`. It turns on Email Routing for the domain, which adds MX records to it. After adding
     the permissions, run the [Deploy workflow](https://github.com/christopherfickess/Photography-Studio-Website/actions/workflows/deploy.yml) again.
     Until then **Reply by email** opens your own mail program.
-  - **By hand instead:** in Compute > Email Service > Email Routing, turn it on for the domain, turn on subaddressing in its
+  - **Without Zone Settings:** in the [dashboard](https://dash.cloudflare.com/?to=/:account/email-service/routing), choose
+    **Onboard Domain** and the domain, then turn on **subaddressing** in its **Settings**. Once is enough for every site on the
+    domain. Run the Deploy workflow again: it checks the domain's mail records and adds the rule. It can't check subaddressing.
+    If the domain has another provider's MX records, Cloudflare stops with an error.
+  - **All by hand:** in Compute > Email Service > Email Routing, turn it on for the domain, turn on subaddressing in its
     settings, and add a rule that sends `REPLY_ADDRESS` to this site's Worker. Then give the Worker a secret `REPLIES_ON` with the value `yes`.
 - **Sessions** come from paid deposits or are added by hand. There is one a day. Moving or
   cancelling one emails the client. Cancelling can refund what was paid on the site.
