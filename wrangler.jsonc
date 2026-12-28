@@ -29,10 +29,10 @@
   "vars": {
     "CONTACT_FROM": "photography@starlight-dogfood.me",
     // Emails to clients, about bookings and accounts, go through Resend, because Cloudflare's free plan can't email them.
-    // The domain has to be verified there.
-    "BOOKINGS_FROM": "bookings@photography.starlight-dogfood.me",
+    // The domain has to be verified there. The travel site and the portfolio share it, because the free plan allows three.
+    "BOOKINGS_FROM": "foxandfern@mail.starlight-dogfood.me",
     "RESEND_URL": "https://api.resend.com/emails",
-    "ACCOUNT_FROM": "account@photography.starlight-dogfood.me",
+    "ACCOUNT_FROM": "foxandfern@mail.starlight-dogfood.me",
     "STRIPE_URL": "https://api.stripe.com/v1",
     "TURNSTILE_URL": "https://challenges.cloudflare.com/turnstile/v0/siteverify"
   },

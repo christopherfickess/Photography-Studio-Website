@@ -79,7 +79,7 @@ The site works without these. Add the secrets in the same place, then run the pi
 
 | What it turns on | Secret | Where it comes from |
 | --- | --- | --- |
-| Emails to clients about bookings and accounts | `RESEND_API_KEY` | Add `photography.starlight-dogfood.me` under [Domains](https://resend.com/domains) in Resend, then make a key with sending access to it. The free plan allows three domains. The senders are `BOOKINGS_FROM` and `ACCOUNT_FROM` in `wrangler.jsonc`. |
+| Emails to clients about bookings and accounts | `RESEND_API_KEY` | Add `mail.starlight-dogfood.me` under [Domains](https://resend.com/domains) in Resend, then make a key with sending access to it. The travel site, Fox & Fern and the portfolio share that domain, because the free plan allows three. The senders are `BOOKINGS_FROM` and `ACCOUNT_FROM` in `wrangler.jsonc`. |
 | Deposits and print orders | `STRIPE_SECRET_KEY` | [API keys](https://dashboard.stripe.com/test/apikeys) in Stripe. The pipeline sets up the payment notices. Turn on client emails too: the link to change or cancel a booking is in them. |
 | Visitor counts at `/admin/stats.html` | `STATS_TOKEN` | A password you make up, 16 characters or more. |
 | Content editor at `/admin/` | `OAUTH_GITHUB_CLIENT_ID`, `OAUTH_GITHUB_CLIENT_SECRET` | A [new OAuth app](https://github.com/settings/applications/new) in GitHub, with the callback URL `https://photography.starlight-dogfood.me/api/oauth/callback`. |
