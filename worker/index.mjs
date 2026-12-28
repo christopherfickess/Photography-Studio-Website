@@ -1,10 +1,11 @@
 // The site's server code. Cloudflare sends /api/* and /admin/ here (see run_worker_first in wrangler.jsonc),
-// serves every other path from public/, and runs scheduled() once a day.
+// serves every other path from public/, runs scheduled() once a day, and email() when a client answers an email from the admin page.
 import { handleAccount } from "./account/index.js";
 import { rememberRequest } from "./account/saved.js";
 import { adminPage } from "./admin/access.js";
 import { keepInquiry } from "./admin/requests.js";
 import { catalog } from "./catalog.mjs";
+import { receiveAnswer } from "./conversation/index.js";
 import { begin, finish } from "./oauth.mjs";
 import { dependencies } from "./store.mjs";
 import { alertOwner, availability, collect, createCheckout, exportData, handleRequest, handleStripeEvent, json, manageAct, manageView, reportError, sameOrigin, sendReminders, tokenOk, verifySignature } from "./studio.mjs";
@@ -147,6 +148,11 @@ export default {
     if (!route.methods.includes(request.method)) return json(405, { error: "wrong-method" });
     if (route.ownPages && request.method === "POST" && !sameOrigin(request)) return json(403, { error: "bad-origin" });
     return route.answer(request, dependencies(env, origin));
+  },
+
+  // An email to REPLY_ADDRESS (wrangler.jsonc): a client answered.
+  async email(message, env) {
+    await receiveAnswer(message, env);
   },
 
   // Emails clients two days before their session.

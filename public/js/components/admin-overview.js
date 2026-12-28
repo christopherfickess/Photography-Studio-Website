@@ -1,7 +1,7 @@
 // The admin page's first screen, the calendar and the list of what admins did.
 import { html } from "../core.js";
 import { callAccount } from "../lib/account-api.js";
-import { addDays, ago, clientsOf, dayInWords, eventsOf, fullDay, needsYou, sessionHash, stageOf, today } from "../lib/admin-data.js";
+import { addDays, ago, clientsOf, dayInWords, eventsOf, fullDay, needsAnswer, needsYou, sessionHash, stageOf, today } from "../lib/admin-data.js";
 import { counted, emptyState, filterBar, icon, links, tiles, watchFilters } from "./admin-parts.js";
 
 // What makes the page useful, until it has been done once.
@@ -22,7 +22,7 @@ export function showOverview(page, options) {
     <p class="account-hint">${fullDay(today())}</p>
     ${hours.paused ? html`<p class="portal-demo admin-paused">New bookings are paused. <a href="#settings">Open them again</a></p>` : ""}
     ${tiles([
-      [requests.filter(({ status }) => status === "new").length, "to answer", "#requests"],
+      [requests.filter(needsAnswer).length, "to answer", "#requests"],
       [sessions.filter((session) => stageOf(session) === "ahead").length, "booked ahead", "#sessions"],
       [clientsOf(data).length, clientsOf(data).length === 1 ? "client" : "clients", "#clients"],
       [data.viewsThisWeek.toLocaleString("en-US"), "page views in 7 days", "#visitors=7"],
@@ -143,7 +143,7 @@ export function showCalendar(page, month, options) {
 }
 
 const DONE = {
-  "request-new": "Reopened the request from", "request-answered": "Answered the request from", "request-booked": "Booked the request from", "request-closed": "Closed the request from", "request-deleted": "Deleted a request",
+  "request-new": "Reopened the request from", "request-answered": "Answered the request from", "request-booked": "Booked the request from", "request-closed": "Closed the request from", "request-replied": "Replied to", "request-deleted": "Deleted a request",
   "session-added": "Added the session with", "session-changed": "Changed the session with", "session-moved": "Moved the session with", "session-cancelled": "Cancelled or deleted a session",
   "notes-changed": "Changed the notes on a client", "reply-saved": "Saved a reply", "reply-deleted": "Deleted a saved reply",
   "reminder-added": "Added a reminder", "reminder-done": "Finished a reminder", "reminder-reopened": "Reopened a reminder", "reminder-deleted": "Deleted a reminder",

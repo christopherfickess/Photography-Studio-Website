@@ -1,8 +1,9 @@
 import { html, link } from "../core.js";
 import { callAccount } from "../lib/account-api.js";
-import { ago, clientHash, dayInWords, mailLink } from "../lib/admin-data.js";
+import { ago, clientHash, dayInWords, mailLink, needsAnswer } from "../lib/admin-data.js";
 import { AccountView } from "./account-view.js";
 import { showClient, showClients, showSearch } from "./admin-clients.js";
+import { conversationView, replyForm, watchReplyForm } from "./admin-conversation.js";
 import { showActivity, showCalendar, showOverview } from "./admin-overview.js";
 import { emptyState, filterBar, icon, mark, watchFilters } from "./admin-parts.js";
 import { replyMenu, showReplies, watchReplyMenu } from "./admin-replies.js";
@@ -52,7 +53,7 @@ export class AdminPage extends AccountView {
   // Shows a view with the menu above it. tab is the menu entry it belongs to.
   showTab(tab, view, options) {
     this.unsaved = false;
-    const waiting = { requests: this.data.requests.filter(({ status }) => status === "new").length };
+    const waiting = { requests: this.data.requests.filter(needsAnswer).length };
     this.show(html`
       <nav class="admin-tabs" aria-label="Admin">
         ${TABS.map(([name, label]) => html`<a href="#${name}"${name === tab ? html` aria-current="page"` : ""}>${icon(name)}<span>${label}</span>${waiting[name] ? html`<span class="admin-count">${waiting[name]}<span class="visually-hidden"> waiting</span></span>` : ""}</a>`)}
@@ -78,7 +79,7 @@ export class AdminPage extends AccountView {
     }
     if (this.overview.state !== "ok") return this.showClosed(this.overview.state);
     const [, name, value] = window.location.hash.match(/^#([a-z-]+)(?:=(.+))?$/) || [];
-    if (name === "requests") return this.showRequests(options);
+    if (name === "requests") return this.showRequests(options, value);
     if (name === "sessions") return showSessions(this, options);
     if (name === "session" && value) return showSession(this, value, options);
     if (name === "new-session") return showNewSession(this, { requestId: Number(value) });
@@ -111,37 +112,39 @@ export class AdminPage extends AccountView {
     const rows = [["Date", request.date && dayInWords(request.date, { weekday: "short", month: "long", day: "numeric", year: "numeric" })], ["Time", request.slot], ["Place", request.location], ["Travel estimate", request.travel], ["Account", request.account]].filter(([, value]) => value);
     const of = html`<span class="visually-hidden"> the request from ${name}</span>`;
     return html`
-      <li class="portal-panel admin-card" data-request="${index}" data-kind="${status}">
+      <li class="portal-panel admin-card" id="request-${request.id}" tabindex="-1" data-request="${index}" data-kind="${status}">
         <div class="admin-card-head">
           <h3>${name}: ${request.session || "Not sure yet"}</h3>
-          ${mark(STATUS[status], status === "new")}
+          ${mark(request.waiting ? "New reply" : STATUS[status], needsAnswer(request))}
         </div>
         <p class="security-when">Sent ${ago(request.createdAt)} from ${request.email}</p>
         <p class="saved-notes">${request.message}</p>
         <dl class="account-details">${rows.map(([label, value]) => html`<div><dt>${label}</dt><dd>${value}</dd></div>`)}</dl>
-        ${replyMenu(this.data)}
+        ${conversationView(request)}
+        ${this.data.canReply ? replyForm(request, this.data, index) : replyMenu(this.data)}
         <div class="account-actions">
           ${status === "booked" ? "" : html`<a class="btn btn-small" href="#new-session=${request.id}">Book this session</a>`}
-          <a class="btn btn-small btn-ghost" data-mail href="${mailLink(request.email, "Your session request")}">Reply by email</a>
-          ${status === "new" ? html`<button class="btn btn-small btn-ghost" type="button" data-action="answered-${index}">Mark as answered${of}</button>` : ""}
+          ${this.data.canReply ? "" : html`<a class="btn btn-small btn-ghost" data-mail href="${mailLink(request.email, "Your session request")}">Reply by email</a>`}
+          ${needsAnswer(request) ? html`<button class="btn btn-small btn-ghost" type="button" data-action="answered-${index}">Mark as answered${of}</button>` : ""}
           <a class="btn btn-small btn-ghost" href="${clientHash(request.email)}">Client<span class="visually-hidden"> ${name}</span></a>
           <button class="btn btn-small btn-ghost" type="button" data-action="close-${index}">${status === "closed" ? "Reopen" : "Close"}${of}</button>
         </div>
         <details>
           <summary>Delete${of}</summary>
           <form data-form="delete-${index}">
-            <p>This removes the request from the site for good. The email stays in your inbox.</p>
+            <p>This removes the request and the emails under it from the site for good. What was emailed to you stays in your inbox.</p>
             <button class="btn btn-small btn-danger" type="submit">Delete request</button>
           </form>
         </details>
       </li>`;
   }
 
-  showRequests(options) {
+  // chosen is the id of the request to go to, if there is one.
+  showRequests(options, chosen) {
     const { requests } = this.data;
     this.showTab("requests", html`
       <h2 class="admin-title" tabindex="-1">Booking requests</h2>
-      <p class="account-hint">Everything sent with the booking form, newest first. Each one is deleted after 12 months.</p>
+      <p class="account-hint">Everything sent with the booking form, newest first. Each one is deleted after 12 months.${this.data.canReply ? "" : " To answer from this page, finish “Replies from the admin page” in the repository's README."}</p>
       ${requests.length ? "" : emptyState({
         icon: "requests",
         title: "No requests yet",
@@ -152,19 +155,22 @@ export class AdminPage extends AccountView {
       <ul class="admin-list">${requests.map((request, index) => this.requestCard(request, index))}</ul>
     `, options);
     watchFilters(this.view);
-    requests.forEach(({ id, name, email, status }, index) => {
+    requests.forEach((request, index) => {
+      const { id, name, email, status } = request;
       const card = this.view.querySelector(`[data-request="${index}"]`);
-      watchReplyMenu(card, this.data, name, (text) => (card.querySelector("[data-mail]").href = mailLink(email, "Your session request", text)));
-      const markAs = (next) => async () => {
+      if (this.data.canReply) watchReplyForm(this, request, this.data, index, { path: "requests", done: () => this.go("#requests", `Sent to ${request.name}.`) });
+      else watchReplyMenu(card, this.data, name, (text) => (card.querySelector("[data-mail]").href = mailLink(email, "Your session request", text)));
+      const markAs = (next, message = MARKED[next]) => async () => {
         await callAccount("/admin/requests/mark", { id, status: next });
-        await this.go("#requests", MARKED[next]);
+        await this.go("#requests", message);
       };
-      this.onClick(`answered-${index}`, markAs("answered"));
+      this.onClick(`answered-${index}`, markAs(status === "new" ? "answered" : status, MARKED.answered));
       this.onClick(`close-${index}`, markAs(status === "closed" ? "new" : "closed"));
       this.onSubmit(`delete-${index}`, async () => {
         await callAccount("/admin/requests/delete", { id });
         await this.go("#requests", "Request deleted.");
       });
     });
+    if (chosen) this.view.querySelector(`#request-${CSS.escape(chosen)}`)?.focus();
   }
 }

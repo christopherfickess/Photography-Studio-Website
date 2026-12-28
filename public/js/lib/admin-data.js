@@ -77,12 +77,18 @@ export function eventsOf({ requests, sessions, reminders = [], hours = { daysOff
   return [...booked, ...asked, ...notes, ...off].sort((one, other) => (one.day < other.day ? -1 : one.day > other.day ? 1 : 0));
 }
 
+export const requestHash = ({ id }) => `#requests=${id}`;
+// A new request, or one whose sender wrote back since.
+export const needsAnswer = ({ status, waiting }) => status === "new" || waiting;
+const shorten = (text) => (text.length > 80 ? `${text.slice(0, 80).trimEnd()}\u2026` : text);
+
 // What the first screen lists, as groups of links. Empty groups are left out.
 export function needsYou(data, day = today()) {
   const { requests, sessions } = data;
   const link = (session, note) => ({ text: session.name, note, hash: sessionHash(session) });
   return [
-    { title: "New requests", items: requests.filter(({ status }) => status === "new").map((request) => ({ text: request.name, note: [request.session, request.date && dayInWords(request.date)].filter(Boolean).join(", "), hash: "#requests" })) },
+    { title: "New requests", items: requests.filter(({ status, waiting }) => status === "new" && !waiting).map((request) => ({ text: request.name, note: [request.session, request.date && dayInWords(request.date)].filter(Boolean).join(", "), hash: requestHash(request) })) },
+    { title: "New replies by email", items: requests.filter(({ waiting }) => waiting).map((request) => ({ text: request.name, note: shorten(request.conversation.findLast(({ fromVisitor }) => fromVisitor)?.text ?? ""), hash: requestHash(request) })) },
     { title: "Reminders due", items: eventsOf(data).filter((event) => event.kind === "reminder" && event.day <= day).map(({ day: when, text, hash }) => ({ text, note: when === day ? "Today" : `Since ${dayInWords(when)}`, hash })) },
     { title: "Sessions in the next 14 days", items: sessions.filter((session) => stageOf(session, day) === "ahead" && session.date <= addDays(day, 14)).map((session) => link(session, [dayInWords(session.date), session.slot, owes(session) && `${money(session.balance)} to pay`].filter(Boolean).join(", "))) },
     { title: "Photos to finish", items: sessions.filter((session) => stageOf(session, day) === "editing").map((session) => link(session, `${session.package}, ${countdown(session, day).toLowerCase()}`)) },

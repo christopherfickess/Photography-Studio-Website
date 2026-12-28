@@ -1,11 +1,13 @@
 // The admin page's clients, and the search over everything with its spreadsheets.
 import { html } from "../core.js";
 import { callAccount } from "../lib/account-api.js";
-import { clientHash, clientsOf, countdown, dayInWords, mailLink, matches, paymentOf, sessionHash, spreadsheet, stageOf, today } from "../lib/admin-data.js";
+import { clientHash, clientsOf, countdown, dayInWords, mailLink, matches, paymentOf, requestHash, sessionHash, spreadsheet, stageOf, today } from "../lib/admin-data.js";
 import { badge, counted, emptyState, filterBar, links, tiles, watchFilters } from "./admin-parts.js";
 
 const MOST_REQUESTS = 500; // as many as the server sends (worker/admin/requests.js)
 const shortDay = (day) => dayInWords(day, { month: "short", day: "numeric", year: "numeric" });
+// The emails themselves are with the request.
+const emailsOf = (request) => (request.conversation.length ? html`. <a href="${requestHash(request)}">${counted(request.conversation.length, "email")}</a>` : "");
 const sent = ({ createdAt }) => today(new Date(createdAt * 1000));
 const have = ({ requests, sessions }) => `${counted(requests.length, "request")}, ${counted(sessions.length, "session")}`;
 
@@ -94,7 +96,7 @@ export async function showClient(page, email, options) {
     <section class="portal-panel" aria-labelledby="client-requests">
       <h2 id="client-requests">Requests</h2>
       ${requests.length
-        ? html`<ul class="admin-links">${requests.map((request) => html`<li><a href="#new-session=${request.id}">Book ${request.session && request.session !== "Not sure yet" ? request.session : "a session"}</a><span>Sent ${shortDay(sent(request))}${request.date ? `, for ${shortDay(request.date)}` : ""}</span><p class="saved-notes">${request.message}</p></li>`)}</ul>`
+        ? html`<ul class="admin-links">${requests.map((request) => html`<li><a href="#new-session=${request.id}">Book ${request.session && request.session !== "Not sure yet" ? request.session : "a session"}</a><span>Sent ${shortDay(sent(request))}${request.date ? `, for ${shortDay(request.date)}` : ""}${emailsOf(request)}</span><p class="saved-notes">${request.message}</p></li>`)}</ul>`
         : html`<p>No requests in the last 12 months.</p>`}
     </section>
   `, options);

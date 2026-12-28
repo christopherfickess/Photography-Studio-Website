@@ -22,7 +22,7 @@ export function showReplies(page, options) {
   const starters = STARTERS.filter(({ name }) => !replies.some((reply) => reply.name === name));
   page.showTab("replies", html`
     <h2 class="admin-title" tabindex="-1">Saved replies</h2>
-    <p class="account-hint">Pick one when you write to a client about a request or a session. {name} becomes their first name, and you can change the text before you send it from your own email.</p>
+    <p class="account-hint">Pick one when you write to a client about a request or a session. {name} becomes their first name, and you can change the text before you send it.</p>
     ${replies.length ? html`
       <ul class="admin-list">
         ${replies.map((reply, index) => html`
