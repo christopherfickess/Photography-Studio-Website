@@ -12,12 +12,13 @@
   "workers_dev": false,
   "preview_urls": false,
 
-  // Only /api/* runs code, everything else is a plain file.
+  // Only /api/* and the admin page run code, everything else is a plain file.
   "assets": {
     "directory": "./public",
+    "binding": "ASSETS",
     "html_handling": "force-trailing-slash",
     "not_found_handling": "404-page", // public/404.html
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": ["/api/*", "/admin", "/admin/*"]
   },
 
   // Session reminders, once a day at 15:00 UTC.

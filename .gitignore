@@ -9,9 +9,9 @@ quality-report.md
 lighthouse.json
 
 # written by tools/build-admin.mjs
-public/admin/decap-cms.js
-public/admin/boot.js
-public/admin/init.js
+public/admin/editor/decap-cms.js
+public/admin/editor/boot.js
+public/admin/editor/init.js
 
 # written by tools/copy-vendor.mjs
 public/js/vendor/

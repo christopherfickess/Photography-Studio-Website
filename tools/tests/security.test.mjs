@@ -32,7 +32,7 @@ assert.ok(csp["base-uri"]?.includes("'self'") && csp["form-action"]?.includes("'
 for (const [d, vals] of Object.entries(csp)) assert.ok(!vals.some((v) => v === "*" || v === "http:"), `${d} has no wildcard or plain http`);
 // Only the content editor may loosen the policy, and only under its own path.
 const loose = Object.entries(blocks).filter(([k, v]) => /unsafe-/.test(v["content-security-policy"] || ""));
-assert.deepEqual(loose.map(([k]) => k), ["/admin/*"], "unsafe-inline / unsafe-eval appear only on the editor path");
+assert.deepEqual(loose.map(([k]) => k), ["/admin/editor/*"], "unsafe-inline / unsafe-eval appear only on the editor path");
 ok("headers: nosniff, framing, HSTS, strict CSP on every page, editor the only exception");
 
 // ---- 2. no secrets in tracked files ----

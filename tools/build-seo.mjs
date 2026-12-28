@@ -70,5 +70,5 @@ const publicDir = fileURLToPath(new URL("../public", import.meta.url));
 const pages = allPages(publicDir).filter((path) => !/<meta name="robots" content="noindex/.test(readFileSync(`${publicDir}${path}index.html`, "utf8")));
 const entries = pages.map((path) => `  <url><loc>${origin}${path}</loc></url>`).join("\n");
 writeFileSync(`${publicDir}/sitemap.xml`, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</urlset>\n`);
-writeFileSync(`${publicDir}/robots.txt`, `User-agent: *\nAllow: /\nDisallow: /admin/\n\nSitemap: ${origin}/sitemap.xml\n`);
+writeFileSync(`${publicDir}/robots.txt`, `User-agent: *\nAllow: /\n\nSitemap: ${origin}/sitemap.xml\n`);
 console.log("SEO files written for", base);

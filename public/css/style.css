@@ -336,6 +336,10 @@ fx-wall { display: block; }
 
 @media (max-width: 860px) { .contact { grid-template-columns: minmax(0, 1fr); } }
 
+/* shown instead of the form while bookings are paused */
+.contact-form[hidden] { display: none; }
+.contact-closed { align-self: center; font-size: var(--t-lg); }
+
 /* thanks page */
 .thanks { display: grid; justify-items: start; gap: 1.25rem; min-height: 100svh; align-content: center; padding: 6rem var(--gutter); }
 

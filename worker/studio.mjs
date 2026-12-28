@@ -39,7 +39,15 @@ export async function unavailable(store, now, rules = catalog.booking) {
   const booked = (await store.get("booked", { type: "json" })) || [];
   const holds = (await store.get("holds", { type: "json" })) || {};
   const held = Object.entries(holds).filter(([, hold]) => hold.expires > now).map(([day]) => day);
-  return { booked, held, blocked: rules.blockedDates || [] };
+  // What an admin closed on the admin page (worker/admin/calendar.js).
+  const { paused = false, message = "", daysOff = [] } = (await store.get("hours", { type: "json" })) || {};
+  return { booked, held, blocked: [...(rules.blockedDates || []), ...daysOff.flatMap(daysBetween)], paused, message };
+}
+
+function daysBetween({ from, until }) {
+  const days = [];
+  for (let day = Date.parse(from); day <= Date.parse(until); day += 864e5) days.push(iso(new Date(day)));
+  return days;
 }
 
 export function dayProblem(date, now, taken, rules = catalog.booking) {
@@ -59,6 +67,7 @@ export async function availability({ store, env, now }) {
   const taken = await unavailable(store, now);
   return {
     configured: true,
+    ...(taken.paused && { paused: true, pausedMessage: taken.message }),
     payments: Boolean(env.STRIPE_SECRET_KEY),
     minLeadDays: catalog.booking.minLeadDays || 0,
     closedWeekdays: catalog.booking.closedWeekdays || [],
@@ -133,6 +142,7 @@ export async function createCheckout(body, { origin, env, store, fetch: fetchFn,
   if (!name || !EMAIL.test(email)) return json(400, { error: "invalid-contact" });
   if (!pkg) return json(400, { error: "unknown-package" });
   const taken = await unavailable(store, now);
+  if (taken.paused) return json(409, { error: "paused" });
   const problem = dayProblem(date, now, taken);
   if (problem) return json(409, { error: problem });
 
@@ -232,7 +242,7 @@ export async function sendEmail({ env, fetch: fetchFn }, { to, subject, text, re
   return { ok: false, detail };
 }
 
-const ics = (date, text, form) => [{ filename: "session.ics", content: Buffer.from(calendarInvite({ date: date, title: `${catalog.business.name}: ${form.package || form.session || "session"}`, description: text, slot: form.slot })).toString("base64") }];
+export const calendarFile = (date, text, form) => [{ filename: "session.ics", content: Buffer.from(calendarInvite({ date: date, title: `${catalog.business.name}: ${form.package || form.session || "session"}`, description: text, slot: form.slot })).toString("base64") }];
 
 const sign = (name) => `${catalog.business.name}`;
 
@@ -246,7 +256,7 @@ export async function notifyBooking(deps, form, { paid } = {}) {
   const text = paid
     ? `Hi ${form.name},\n\nThank you. Your ${money(pkg?.deposit ?? 0)} deposit for ${form.package} on ${form.date} is received and the date is yours.\n${catalog.booking.depositNote || ""}\n${manageLink(deps, form.date, form.email) ? `\nChange the date, cancel, or pay the balance here:\n${manageLink(deps, form.date, form.email)}\n` : ""}\nReply to this email with any questions.\n\n${sign()}`
     : `Hi ${form.name},\n\nThanks for your request. I reply within two business days.\n\nWhat you sent:\n${lines.join("\n")}\n\n${sign()}`;
-  out.push(await sendEmail(deps, { to: form.email, subject: paid ? `Your date is booked, ${form.date}` : "We received your request", text, ...(paid ? { attachments: ics(form.date, `Your ${form.package} session.`, form) } : {}) }));
+  out.push(await sendEmail(deps, { to: form.email, subject: paid ? `Your date is booked, ${form.date}` : "We received your request", text, ...(paid ? { attachments: calendarFile(form.date, `Your ${form.package} session.`, form) } : {}) }));
   return out;
 }
 
@@ -285,7 +295,7 @@ export async function handleStripeEvent(event, deps) {
           if (existing && existing.pi !== paymentIntent) { clash = true; return undefined; }
           // Two deliveries of the same payment at once: the second finds the first's booking and leaves it alone.
           if (existing) { replay = true; finish = existing.notified === false; return undefined; }
-          allBookings[metadata.date] = { name: metadata.name, email, package: metadata.package, slot: metadata.slot || "", location: metadata.location || "", paidAt: now, reminded: false, pi: paymentIntent, notified: false };
+          allBookings[metadata.date] = { name: metadata.name, email, package: metadata.package, slot: metadata.slot || "", location: metadata.location || "", message: metadata.message || "", paidAt: now, reminded: false, pi: paymentIntent, notified: false };
           return allBookings;
         });
         // If this fails, Stripe must send the notice again, or a later copy could bring back a cancelled booking.
@@ -340,7 +350,43 @@ export async function handleRefund(charge, { store, env, now, ...rest }) {
   return { date, full };
 }
 
-async function freeDate(store, date) {
+// What is still to pay on the day. A session the studio added by hand has paidAt null until its deposit is in.
+export function balanceOf(booking) {
+  const pkg = catalog.packages[booking.package];
+  return pkg ? pkg.amount - (booking.paidAt === null ? 0 : pkg.deposit) : null;
+}
+
+// Moves a booking to another date, which the caller has checked. Returns what went wrong, or null.
+export async function moveBooking(store, date, to, change = {}) {
+  let taken = false;
+  await update(store, "booked", (arr) => { taken = arr.includes(to); return taken ? undefined : [...arr.filter((day) => day !== date), to].sort(); }, []);
+  if (taken) return "booked";
+  // A payment can land on `to` between our "booked" check and now (the webhook writes "bookings" first). Never overwrite it:
+  // put the old date back and refuse, so the paying client keeps their booking.
+  let problem = null;
+  await update(store, "bookings", (allBookings) => {
+    problem = allBookings[to] ? "booked" : allBookings[date] ? null : "gone";
+    if (problem) return undefined;
+    allBookings[to] = { ...allBookings[date], ...change, reminded: false };
+    delete allBookings[date];
+    return allBookings;
+  });
+  if (problem === "booked") await update(store, "booked", (arr) => (arr.includes(date) ? undefined : [...arr, date].sort()), []);
+  // It was moved or cancelled at the same moment, so nothing is on the new date.
+  if (problem === "gone") await update(store, "booked", (arr) => arr.filter((day) => day !== to), []);
+  return problem;
+}
+
+// Refunds the deposit and, if the client paid it early, the balance: they are separate payments. Returns whether it worked.
+export async function refundBooking(deps, date, booking) {
+  for (const paymentIntent of [booking.pi, booking.balancePi].filter(Boolean)) {
+    if (!(await refundIntent(deps.fetch, deps.env, paymentIntent))) { await alertOwner(deps, `Refund failed for ${date}`, new Error(`Stripe refused the refund for ${paymentIntent}`)); return false; }
+  }
+  if (booking.balancePaidAt && !booking.balancePi) await alertOwner(deps, `Balance refund needed: ${date}`, new Error("The balance was not paid through this site's payment page, or was paid before payment references were saved. Refund it yourself."));
+  return true;
+}
+
+export async function freeDate(store, date) {
   await update(store, "booked", (arr) => (arr.includes(date) ? arr.filter((day) => day !== date) : undefined), []);
   await update(store, "bookings", (allBookings) => { if (!allBookings[date]) return undefined; delete allBookings[date]; return allBookings; });
 }
@@ -374,7 +420,7 @@ export async function manageView({ date, t: token }, { store, env, now }) {
   const pkg = catalog.packages[booking.package];
   const daysLeft = Math.floor((Date.parse(`${date}T12:00:00Z`) - now) / 864e5);
   const fullDays = catalog.booking.refundFullDays ?? 14;
-  return json(200, { date, name: booking.name, package: booking.package, deposit: pkg?.deposit ?? null, balance: pkg ? pkg.amount - pkg.deposit : null, balancePaid: Boolean(booking.balancePaidAt), canRefund: daysLeft >= fullDays && Boolean(booking.pi), refundFullDays: fullDays, rescheduled: Boolean(booking.rescheduledFrom), payments: Boolean(env.STRIPE_SECRET_KEY) });
+  return json(200, { date, name: booking.name, package: booking.package, deposit: pkg?.deposit ?? null, balance: balanceOf(booking), balancePaid: Boolean(booking.balancePaidAt), canRefund: daysLeft >= fullDays && Boolean(booking.pi), paidOnline: Boolean(booking.pi), refundFullDays: fullDays, rescheduled: Boolean(booking.rescheduledFrom), payments: Boolean(env.STRIPE_SECRET_KEY) });
 }
 
 export async function manageAct(body, deps) {
@@ -388,16 +434,10 @@ export async function manageAct(body, deps) {
 
   if (action === "cancel") {
     const refund = daysLeft >= (catalog.booking.refundFullDays ?? 14) && booking.pi && env.STRIPE_SECRET_KEY;
-    if (refund) {
-      // The deposit and, if the client paid it early, the balance are separate payments: refund both.
-      for (const paymentIntent of [booking.pi, booking.balancePi].filter(Boolean)) {
-        if (!(await refundIntent(fetchFn, env, paymentIntent))) { await alertOwner(deps, `Refund failed for ${date}`, new Error(`Stripe refused the refund for ${paymentIntent}`)); return json(502, { error: "refund-failed" }); }
-      }
-      if (booking.balancePaidAt && !booking.balancePi) await alertOwner(deps, `Balance refund needed: ${date}`, new Error("The client paid the balance before payment references were saved; refund that payment in the Stripe dashboard."));
-    }
+    if (refund && !(await refundBooking(deps, date, booking))) return json(502, { error: "refund-failed" });
     await freeDate(store, date);
-    await sendEmail(deps, { to: env.CONTACT_TO, subject: `Cancelled: ${booking.name}, ${date}`, text: `${booking.name} cancelled ${date}.\n${refund ? (booking.balancePi ? "The deposit and the balance were refunded in full." : "The deposit was refunded in full.") : "Inside the refund window, so the deposit was kept."}`, replyTo: booking.email });
-    await sendEmail(deps, { to: booking.email, subject: `Your session on ${date} is cancelled`, text: `Hi ${booking.name},\n\nYour session on ${date} is cancelled. ${refund ? `${booking.balancePi ? "Your deposit and balance are" : "Your deposit is"} being refunded and should reach you in 5 to 10 days.` : `Cancellations less than ${catalog.booking.refundFullDays ?? 14} days before the session keep the deposit.`}\n\n${sign()}` });
+    await sendEmail(deps, { to: env.CONTACT_TO, subject: `Cancelled: ${booking.name}, ${date}`, text: `${booking.name} cancelled ${date}.\n${refund ? (booking.balancePi ? "The deposit and the balance were refunded in full." : "The deposit was refunded in full.") : booking.pi ? "Inside the refund window, so the deposit was kept." : "No deposit was paid on the site, so nothing was refunded."}`, replyTo: booking.email });
+    await sendEmail(deps, { to: booking.email, subject: `Your session on ${date} is cancelled`, text: `Hi ${booking.name},\n\nYour session on ${date} is cancelled. ${refund ? `${booking.balancePi ? "Your deposit and balance are" : "Your deposit is"} being refunded and should reach you in 5 to 10 days.` : booking.pi ? `Cancellations less than ${catalog.booking.refundFullDays ?? 14} days before the session keep the deposit.` : "If you paid anything already, reply to this email about it."}\n\n${sign()}` });
     return json(200, { ok: true, refunded: Boolean(refund) });
   }
 
@@ -406,23 +446,11 @@ export async function manageAct(body, deps) {
     const to = clip(body?.newDate, 10);
     const problem = dayProblem(to, now, await unavailable(store, now));
     if (problem) return json(409, { error: problem });
-    let taken = false;
-    await update(store, "booked", (arr) => { if (arr.includes(to)) { taken = true; return undefined; } return [...arr.filter((day) => day !== date), to].sort(); }, []);
-    if (taken) return json(409, { error: "booked" });
-    // A payment can land on `to` between our "booked" check and now (the webhook writes "bookings" first). Never overwrite it:
-    // put the old date back and refuse, so the paying client keeps their booking.
-    let paidThere = false;
-    await update(store, "bookings", (allBookings) => {
-      if (allBookings[to]) { paidThere = true; return undefined; }
-      delete allBookings[date]; allBookings[to] = { ...booking, rescheduledFrom: date, reminded: false }; return allBookings;
-    });
-    if (paidThere) {
-      await update(store, "booked", (arr) => (arr.includes(date) ? undefined : [...arr, date].sort()), []);
-      return json(409, { error: "booked" });
-    }
+    const moved = await moveBooking(store, date, to, { rescheduledFrom: date });
+    if (moved) return json(moved === "gone" ? 404 : 409, { error: moved === "gone" ? "not-found" : moved });
     const link = manageLink({ env, origin }, to, booking.email);
     await sendEmail(deps, { to: env.CONTACT_TO, subject: `Rescheduled: ${booking.name}`, text: `${booking.name} moved ${date} to ${to}.`, replyTo: booking.email });
-    await sendEmail(deps, { to: booking.email, subject: `Your session is moved to ${to}`, text: `Hi ${booking.name},\n\nYour ${booking.package} session is now on ${to}.${link ? `\nManage it here: ${link}` : ""}\n\n${sign()}`, attachments: ics(to, `Your ${booking.package} session.`, booking) });
+    await sendEmail(deps, { to: booking.email, subject: `Your session is moved to ${to}`, text: `Hi ${booking.name},\n\nYour ${booking.package} session is now on ${to}.${link ? `\nManage it here: ${link}` : ""}\n\n${sign()}`, attachments: calendarFile(to, `Your ${booking.package} session.`, booking) });
     return json(200, { ok: true, date: to });
   }
 
@@ -434,7 +462,7 @@ export async function manageAct(body, deps) {
     stripeParams.set("mode", "payment");
     stripeParams.set("line_items[0][quantity]", "1");
     stripeParams.set("line_items[0][price_data][currency]", "usd");
-    stripeParams.set("line_items[0][price_data][unit_amount]", String((pkg.amount - pkg.deposit) * 100));
+    stripeParams.set("line_items[0][price_data][unit_amount]", String(balanceOf(booking) * 100));
     stripeParams.set("line_items[0][price_data][product_data][name]", `${booking.package} balance for ${date}`);
     stripeParams.set("customer_email", booking.email);
     stripeParams.set("success_url", `${origin}/manage/?d=${date}&t=${body.t}&paid=1`);
@@ -470,17 +498,6 @@ export async function collect(req, body, { store, now }) {
   return json(204, null);
 }
 
-export async function stats(days, { store, now }) {
-  const out = [];
-  for (let i = 0; i < days; i++) {
-    const day = iso(new Date(now - i * 864e5));
-    const counts = await store.get(`day:${day}`, { type: "json" });
-    out.push({ date: day, views: counts?.views || 0, paths: counts?.paths || {}, refs: counts?.refs || {} });
-  }
-  const total = (field) => out.reduce((acc, dayStats) => { for (const [name, count] of Object.entries(dayStats[field])) acc[name] = (acc[name] || 0) + count; return acc; }, {});
-  return { days: out, totalViews: out.reduce((sum, dayStats) => sum + dayStats.views, 0), topPages: total("paths"), topReferrers: total("refs") };
-}
-
 export function tokenOk(req, env) {
   const given = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   const want = env.STATS_TOKEN || "";
@@ -498,7 +515,7 @@ export async function sendReminders(deps, daysAhead = 2) {
   for (const [date, booking] of Object.entries(bookings)) {
     if (date !== target || booking.reminded || !booking.email) continue;
     const pkg = catalog.packages[booking.package];
-    const balance = pkg && !booking.balancePaidAt ? pkg.amount - pkg.deposit : null;
+    const balance = booking.balancePaidAt ? null : balanceOf(booking);
     const text = `Hi ${booking.name},\n\nA reminder that your ${booking.package} session is on ${date}.\n${balance ? `The remaining balance of ${money(balance)} is due on the day.\n` : ""}\n${manageLink(deps, date, booking.email) ? `Change the date, cancel, or pay the balance online:\n${manageLink(deps, date, booking.email)}` : "If you need to change the date, reply to this email as soon as you can and we will find a new one."}\n\n${sign()}`;
     const result = await sendEmail(deps, { to: booking.email, subject: `Your session is on ${date}`, text });
     if (result.ok) sent.push(date);
@@ -564,6 +581,7 @@ export async function handleRequest(body, deps) {
   const session = clip(body?.session, 60), date = clip(body?.date, 10), slot = slotOf(body?.slot);
   if (!name || !EMAIL.test(email) || !message) return json(400, { error: "invalid-contact" });
   if (date && !DATE.test(date)) return json(400, { error: "invalid-date" });
+  if ((await unavailable(store, now)).paused) return json(409, { error: "paused" });
   const travelInfo = await travelOf(body?.location, deps);
   const lines = [`Name: ${name}`, `Email: ${email}`, `Session: ${session || "not chosen"}`, `Date: ${date || "not chosen"}`, ...(slot ? [`Time: ${slot}`] : []), ...(travelInfo.location ? [`Location: ${travelInfo.location}`] : []), ...(travelInfo.travel ? [`Travel estimate: ${travelInfo.travel}`] : []), `Message: ${message}`];
   const owner = await sendEmail(deps, { to: deps.env.CONTACT_TO, subject: `New request: ${name}`, text: lines.join("\n"), replyTo: email });
@@ -571,6 +589,7 @@ export async function handleRequest(body, deps) {
   if (!owner.ok) {
     return json(502, { error: "email-failed" });
   }
+  await deps.keep?.({ name, email, session, date, slot, ...travelInfo, message });
   const key = `reqs:${iso(new Date(now))}`;
   const count = (await store.get(key, { type: "json" })) || 0;
   if (count < REQUESTS_PER_DAY) {

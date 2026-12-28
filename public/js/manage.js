@@ -19,7 +19,7 @@ async function load() {
     const b = await res.json();
     const money = (n) => `$${Number(n).toLocaleString("en-US")}`;
     $("manage-summary").textContent = `${b.package} on ${b.date}. ${b.balance ? (b.balancePaid ? "Balance paid." : `Balance of ${money(b.balance)} is due on the day.`) : ""}`;
-    $("manage-cancel").title = b.canRefund ? "Full deposit refund" : `Cancelling less than ${b.refundFullDays} days out keeps the deposit`;
+    $("manage-cancel").title = !b.paidOnline ? "" : b.canRefund ? "Full deposit refund" : `Cancelling less than ${b.refundFullDays} days out keeps the deposit`;
     $("manage-move").hidden = b.rescheduled;
     $("manage-date").hidden = b.rescheduled;
     document.querySelector('label[for="manage-date"]').hidden = b.rescheduled;
@@ -38,7 +38,7 @@ $("manage-move").addEventListener("click", async () => {
 });
 $("manage-cancel").addEventListener("click", async () => {
   const b = window.__manage;
-  const rule = b?.canRefund ? "Your deposit will be refunded in full." : `Cancelling less than ${b?.refundFullDays ?? 14} days before the session keeps the deposit.`;
+  const rule = !b?.paidOnline ? "" : b.canRefund ? "Your deposit will be refunded in full." : `Cancelling less than ${b.refundFullDays ?? 14} days before the session keeps the deposit.`;
   if (!confirm(`Cancel this session? ${rule}`)) return;
   try { const r = await call({ action: "cancel" }); say(r.refunded ? "Cancelled. Your deposit is being refunded." : "Cancelled."); $("manage-actions").hidden = true; }
   catch (e) { say(e.message); }

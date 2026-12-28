@@ -16,7 +16,7 @@
 
 # The content editor needs inline styles, 'unsafe-eval' (it compiles its schema checks) and GitHub's API.
 # It is only useful to someone who signs in with GitHub and can write to this repository.
-/admin/*
+/admin/editor/*
   ! Content-Security-Policy
   Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.githubusercontent.com; font-src 'self' data:; connect-src 'self' https://api.github.com https://www.githubstatus.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
 

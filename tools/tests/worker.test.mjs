@@ -142,16 +142,10 @@ test("the daily run reminds a client two days ahead, once, with a link to this s
   assert.ok(clientMails[0].text.includes(`${catalog.origin}/manage/?d=${date}`));
 });
 
-test("counts and bookings need the token", async () => {
-  await post("/api/collect", { path: "/" }, { "user-agent": "Mozilla/5.0" });
-  await post("/api/collect", { path: "/" }, { "user-agent": "Mozilla/5.0", dnt: "1" });
-  for (const path of ["/api/stats", "/api/export"]) {
-    assert.equal((await call(path)).status, 401);
-    assert.equal((await call(path, { headers: { authorization: `Bearer ${"t".repeat(23)}x` } })).status, 401);
-  }
-  const stats = await (await call("/api/stats?days=100000", { headers: { authorization: `Bearer ${env.STATS_TOKEN}` } })).json();
-  assert.equal(stats.totalViews, 1);
-  assert.equal(stats.days.length, 90);
+test("the backup of the bookings needs the token", async () => {
+  assert.equal((await call("/api/export")).status, 401);
+  assert.equal((await call("/api/export", { headers: { authorization: `Bearer ${"t".repeat(23)}x` } })).status, 401);
+  assert.deepEqual((await (await call("/api/export", { headers: { authorization: `Bearer ${env.STATS_TOKEN}` } })).json()).bookings, {});
   env.STATS_TOKEN = "";
   assert.equal((await call("/api/export", { headers: { authorization: "Bearer " } })).status, 401);
 });

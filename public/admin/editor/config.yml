@@ -5,7 +5,7 @@ backend:
   name: github
   repo: christopherfickess/Photography-Studio-Website
   branch: main
-  # base_url and auth_endpoint come from admin/init.js (written by tools/build-admin.mjs)
+  # base_url and auth_endpoint come from admin/editor/init.js (written by tools/build-admin.mjs)
 publish_mode: editorial_workflow   # each edit becomes a pull request (Draft > In review > Ready); publishing merges it
 site_url: /
 display_url: /
