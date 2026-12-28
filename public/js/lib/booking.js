@@ -3,6 +3,8 @@
 // form and the wall preview, and nothing looks broken.
 import { link } from "../core.js";
 
+const PAUSED = "New bookings were just paused. Please try again another day.";
+
 export class Booking {
   static async attach(form) {
     if (!form) return null;
@@ -18,6 +20,8 @@ export class Booking {
   constructor(form, info) {
     this.form = form;
     this.info = info;
+    // An admin can stop new bookings for a while.
+    if (info.paused) return this.close(info.pausedMessage);
     this.taken = new Set(info.unavailable);
     this.date = form.querySelector("#date");
     this.note = form.querySelector("#light-note");
@@ -33,6 +37,14 @@ export class Booking {
     if (info.payments) this.addPayButton();
     else this.form.querySelector('button[type="submit"]').after(this.msg);
     form.addEventListener("submit", (e) => this.send(e));
+  }
+
+  close(message) {
+    this.form.hidden = true;
+    const closed = document.createElement("p");
+    closed.className = "contact-closed";
+    closed.textContent = message || "I'm not taking new bookings right now. Please check back soon.";
+    this.form.after(closed);
   }
 
   // Optional time window and a travel note, both set in the content editor.
@@ -123,7 +135,7 @@ export class Booking {
       }
       const { error } = await res.json().catch(() => ({}));
       const reason = error === "slow-down" ? " (too many attempts)" : "";
-      this.msg.textContent = `We could not send your request${reason}. Please try again in a minute.`;
+      this.msg.textContent = error === "paused" ? PAUSED : `We could not send your request${reason}. Please try again in a minute.`;
     } catch {
       this.msg.textContent = "We could not send your request. Check your connection and try again.";
     }
@@ -178,7 +190,7 @@ export class Booking {
       });
       const data = await res.json();
       if (!res.ok) {
-        const why = { held: "Someone is paying for that date right now. Try again in half an hour.", booked: "That date was just booked.", "too-soon": "That date is too soon.", "hold-exists": "You already have a date on hold. Finish that payment or wait half an hour.", "too-many-holds": "Several dates are being paid for right now. Try again in half an hour.", "slow-down": "Too many attempts. Please try again later.", "bad-origin": "This request did not come from the site." };
+        const why = { held: "Someone is paying for that date right now. Try again in half an hour.", booked: "That date was just booked.", "too-soon": "That date is too soon.", "hold-exists": "You already have a date on hold. Finish that payment or wait half an hour.", "too-many-holds": "Several dates are being paid for right now. Try again in half an hour.", "slow-down": "Too many attempts. Please try again later.", paused: PAUSED, "bad-origin": "This request did not come from the site." };
         throw new Error(why[data.error] || "Payment could not start. Send the request instead and I will follow up.");
       }
       location.assign(data.url);

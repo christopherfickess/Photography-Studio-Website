@@ -39,7 +39,7 @@ try {
   const manageMock = (state) => async (ctx) => {
     await ctx.route("**/api/manage**", (r) => {
       const req = r.request();
-      if (req.method() === "GET") return r.fulfill({ status: state.get ?? 200, contentType: "application/json", body: JSON.stringify(state.view ?? { date: "2099-02-02", package: "Half day", deposit: 150, balance: 450, balancePaid: false, canRefund: true, refundFullDays: 14 }) });
+      if (req.method() === "GET") return r.fulfill({ status: state.get ?? 200, contentType: "application/json", body: JSON.stringify(state.view ?? { date: "2099-02-02", package: "Half day", deposit: 150, balance: 450, balancePaid: false, canRefund: true, paidOnline: true, refundFullDays: 14 }) });
       state.posted = JSON.parse(req.postData() || "{}");
       return r.fulfill({ status: state.post ?? 200, contentType: "application/json", body: JSON.stringify(state.reply ?? { ok: true, refunded: true, date: state.posted.newDate }) });
     });
@@ -66,8 +66,8 @@ try {
     assert.ok((await t.page.textContent("#manage-msg")).length > 5, "and says something");
     await t.done(); ok("manage page: a refused change shows a message and keeps the buttons");
   }
-  for (const [canRefund, dlg, say] of [[true, /refunded in full/, /refunded/], [false, /keeps the deposit/, /^Cancelled\.$/]]) {
-    const st = { view: { date: "2099-02-02", package: "Half day", deposit: 150, balance: 450, balancePaid: false, canRefund, refundFullDays: 14 }, reply: { ok: true, refunded: canRefund } };
+  for (const [canRefund, paidOnline, dlg, say] of [[true, true, /refunded in full/, /refunded/], [false, true, /keeps the deposit/, /^Cancelled\.$/], [false, false, /^Cancel this session\?\s*$/, /^Cancelled\.$/]]) {
+    const st = { view: { date: "2099-02-02", package: "Half day", deposit: 150, balance: 450, balancePaid: false, canRefund, paidOnline, refundFullDays: 14 }, reply: { ok: true, refunded: canRefund } };
     const t = await open("/manage/?d=2099-02-02&t=abc", { mock: manageMock(st) });
     const { page } = t; let message = "";
     page.on("dialog", async (d) => { message = d.message(); await d.dismiss(); });

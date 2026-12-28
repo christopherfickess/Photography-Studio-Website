@@ -3,13 +3,29 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="robots" content="noindex, nofollow" />
-  <link rel="cms-config-url" type="text/yaml" href="config.yml" />
-  <title>Edit the site</title>
+  <meta name="description" content="For the people who run the site." />
+  <meta name="robots" content="noindex" />
+  <meta name="theme-color" content="#112019" />
+  <link rel="icon" href="../img/favicon.svg" type="image/svg+xml" />
+  <link rel="preload" href="../fonts/montserrat-regular.woff2" as="font" type="font/woff2" crossorigin />
+  <script src="../js/boot.js"></script>
+  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="../css/account.css" />
+  <link rel="stylesheet" href="../css/admin.css" />
+  <script type="module" src="../js/main.js"></script>
+  <script type="module" src="../js/admin.js"></script>
+  <title>Admin | Fox & Fern Photography</title>
 </head>
 <body>
-  <script src="boot.js"></script>
-  <script src="decap-cms.js"></script>
-  <script src="init.js"></script>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <fx-header data-from="site"></fx-header>
+  <main id="main">
+    <section class="account">
+      <h1>Admin</h1>
+      <fx-admin></fx-admin>
+      <noscript><p>This page needs JavaScript.</p></noscript>
+    </section>
+  </main>
+  <fx-footer data-from="site"></fx-footer>
 </body>
 </html>

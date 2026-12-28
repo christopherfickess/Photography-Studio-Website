@@ -14,12 +14,12 @@ export const SITE = {
   budgetOverrides: { "/": 1500 },
 };
 // The content editor is an app of its own for the owner, behind a GitHub sign-in.
-const SKIPPED = ["/admin/"];
+const SKIPPED = ["/admin/editor/"];
 
 // The check servers only serve files, so they answer /api/ themselves, the way the real site does once it takes payments.
 const API_ANSWERS = {
   "/api/availability": { configured: true, payments: true, minLeadDays: 7, closedWeekdays: [0], unavailable: ["2099-01-05"], depositNote: "Deposit is credited to your final balance.", slots: ["Morning", "Afternoon"], travelNote: "Travel over 60 miles is quoted first.", travel: { homeBase: "Oklahoma City, OK", freeMiles: 60 } },
-  "/api/manage": { date: "2099-02-02", package: "Half day", deposit: 150, balance: 450, balancePaid: false, canRefund: true, refundFullDays: 14, rescheduled: false, payments: true },
+  "/api/manage": { date: "2099-02-02", package: "Half day", deposit: 150, balance: 450, balancePaid: false, canRefund: true, paidOnline: true, refundFullDays: 14, rescheduled: false, payments: true },
   "/api/collect": {},
   "/api/account": { signedIn: false }, // a signed-out visitor
 };

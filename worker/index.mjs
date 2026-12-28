@@ -1,17 +1,17 @@
-// The site's server code. Cloudflare sends /api/* here (see run_worker_first in wrangler.jsonc),
+// The site's server code. Cloudflare sends /api/* and /admin/ here (see run_worker_first in wrangler.jsonc),
 // serves every other path from public/, and runs scheduled() once a day.
 import { handleAccount } from "./account/index.js";
 import { rememberRequest } from "./account/saved.js";
+import { adminPage } from "./admin/access.js";
+import { keepInquiry } from "./admin/requests.js";
 import { catalog } from "./catalog.mjs";
 import { begin, finish } from "./oauth.mjs";
-import { d1Store } from "./store.mjs";
-import { alertOwner, availability, collect, createCheckout, exportData, handleRequest, handleStripeEvent, json, manageAct, manageView, reportError, sameOrigin, sendReminders, stats, tokenOk, verifySignature } from "./studio.mjs";
+import { dependencies } from "./store.mjs";
+import { alertOwner, availability, collect, createCheckout, exportData, handleRequest, handleStripeEvent, json, manageAct, manageView, reportError, sameOrigin, sendReminders, tokenOk, verifySignature } from "./studio.mjs";
 import { quoteTravel } from "./travel.mjs";
 
 // Cloudflare runs this one by itself (see durable_objects in wrangler.jsonc).
 export { PasswordHasher } from "./account/hasher.js";
-
-const dependencies = (env, origin) => ({ env, origin, store: d1Store(env.DB), fetch: (url, options) => fetch(url, options), now: Date.now() });
 
 // True when one visitor sends too much (see ratelimits in wrangler.jsonc). Their address is not stored.
 async function tooMany(limiter, request) {
@@ -54,12 +54,12 @@ async function takeRequest(request, deps) {
   const answer = (response) => {
     if (!plainForm) return response;
     if (response.ok) return new Response(null, { status: 303, headers: { Location: "/thanks/" } });
-    return new Response(sorry, { status: response.status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+    return new Response(response.status === 409 ? "We aren't taking new bookings right now. Please try again later." : sorry, { status: response.status, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
   };
   if (await tooMany(deps.env.FORM_RATE_LIMIT, request)) return answer(json(429, { error: "slow-down" }));
   const body = plainForm ? Object.fromEntries(new URLSearchParams(await request.text())) : await readJson(request);
   if (!body) return answer(json(400, { error: "bad-json" }));
-  const response = await handleRequest(body, deps);
+  const response = await handleRequest(body, { ...deps, keep: (inquiry) => keepInquiry(request, deps.env, inquiry) });
   if (!response.ok || body["bot-field"]) return answer(response);
   return answer(json(200, { ok: true, saved: await rememberRequest(request, deps.env, body) }));
 }
@@ -113,18 +113,12 @@ async function countVisit(request, deps) {
   return collect(request, (await readJson(request)) || {}, deps);
 }
 
-async function showStats(request, deps) {
-  if (!tokenOk(request, deps.env)) return json(401, { error: "unauthorised" });
-  const days = Math.min(90, Math.max(1, Number(new URL(request.url).searchParams.get("days")) || 30));
-  return json(200, await stats(days, deps));
-}
-
 async function exportBookings(request, deps) {
   if (!tokenOk(request, deps.env)) return json(401, { error: "unauthorised" });
   return json(200, await exportData(deps));
 }
 
-// Sign-in for the content editor at /admin/.
+// Sign-in for the content editor at /admin/editor/.
 const editorSignIn = (request, { env, now }) => begin({ env, url: request.url, now });
 const editorSignedIn = (request, { env, now, fetch: fetchFn }) => finish({ env, url: request.url, cookie: request.headers.get("cookie"), fetch: fetchFn, now });
 
@@ -138,7 +132,6 @@ const ROUTES = {
   "/api/travel-quote": { methods: ["GET"], answer: travelQuote },
   "/api/client-error": { methods: ["POST"], answer: clientError, ownPages: true },
   "/api/collect": { methods: ["POST"], answer: countVisit, ownPages: true },
-  "/api/stats": { methods: ["GET"], answer: showStats },
   "/api/export": { methods: ["GET"], answer: exportBookings },
   "/api/oauth/auth": { methods: ["GET"], answer: editorSignIn },
   "/api/oauth/callback": { methods: ["GET"], answer: editorSignedIn },
@@ -148,6 +141,7 @@ export default {
   async fetch(request, env, ctx) {
     const { origin, pathname } = new URL(request.url);
     if (pathname === "/api/account" || pathname.startsWith("/api/account/")) return handleAccount(request, env, ctx);
+    if (pathname === "/admin" || pathname.startsWith("/admin/")) return adminPage(request, env);
     const route = Object.hasOwn(ROUTES, pathname) ? ROUTES[pathname] : null;
     if (!route) return json(404, { error: "not-found" });
     if (!route.methods.includes(request.method)) return json(405, { error: "wrong-method" });

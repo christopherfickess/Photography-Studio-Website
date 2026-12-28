@@ -64,7 +64,7 @@ const missing = sandbox(({ set }) => set("hero", "{}"));
 assert.notEqual(missing.code, 0); ok("an empty hero file stops the build");
 
 // ---- editor config (Decap) matches the content on disk ----
-const cfg = yaml.load(readFileSync(join(SRC, "public/admin/config.yml"), "utf8"));
+const cfg = yaml.load(readFileSync(join(SRC, "public/admin/editor/config.yml"), "utf8"));
 assert.equal(cfg.backend.name, "github"); assert.equal(cfg.publish_mode, "editorial_workflow", "edits go through review");
 const files = cfg.collections.flatMap((c) => c.files || []);
 const names = new Set();

@@ -400,6 +400,7 @@ export class AccountPage extends AccountView {
         </div>
         <p class="account-hint">Only you see your photo.</p>
         <div class="account-actions account-main-actions">
+          ${account.admin ? html`<a class="btn btn-small" href="${link("admin/")}">Admin page</a>` : ""}
           <a class="btn btn-small" href="${link("account/security/")}">Security settings</a>
           <button class="btn btn-small btn-ghost" type="button" data-action="sign-out">Sign out</button>
         </div>

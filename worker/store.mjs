@@ -23,3 +23,6 @@ export function d1Store(database) {
     },
   };
 }
+
+// What the booking code needs from outside (worker/studio.mjs). origin is this site's own address, for links in emails.
+export const dependencies = (env, origin) => ({ env, origin, store: d1Store(env.DB), fetch: (url, options) => fetch(url, options), now: Date.now() });

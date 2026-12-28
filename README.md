@@ -81,8 +81,8 @@ The site works without these. Add the secrets in the same place, then run the pi
 | --- | --- | --- |
 | Emails to clients about bookings and accounts | `RESEND_API_KEY` | Add `mail.starlight-dogfood.me` under [Domains](https://resend.com/domains) in Resend, then make a key with sending access to it. The travel site, Fox & Fern and the portfolio share that domain, because the free plan allows three. The senders are `BOOKINGS_FROM` and `ACCOUNT_FROM` in `wrangler.jsonc`. |
 | Deposits and print orders | `STRIPE_SECRET_KEY` | [API keys](https://dashboard.stripe.com/test/apikeys) in Stripe. The pipeline sets up the payment notices. Turn on client emails too: the link to change or cancel a booking is in them. |
-| Visitor counts at `/admin/stats.html` | `STATS_TOKEN` | A password you make up, 16 characters or more. |
-| Content editor at `/admin/` | `OAUTH_GITHUB_CLIENT_ID`, `OAUTH_GITHUB_CLIENT_SECRET` | A [new OAuth app](https://github.com/settings/applications/new) in GitHub, with the callback URL `https://photography.starlight-dogfood.me/api/oauth/callback`. |
+| A backup download of the bookings ([how](docs/HANDOVER.md#reminders-backups-and-problem-alerts)) | `STATS_TOKEN` | A password you make up, 16 characters or more. |
+| Content editor at `/admin/editor/`, for admins | `OAUTH_GITHUB_CLIENT_ID`, `OAUTH_GITHUB_CLIENT_SECRET` | A [new OAuth app](https://github.com/settings/applications/new) in GitHub, with the callback URL `https://photography.starlight-dogfood.me/api/oauth/callback`. |
 
 **Test and live payments.** Use a `sk_test_` key first. The pipeline refuses a
 live key until the [repository variable](https://github.com/christopherfickess/Photography-Studio-Website/settings/variables/actions)
@@ -152,6 +152,34 @@ To change the database, add a file to `migrations/` with the next number. Never 
 that has been deployed. `npm run accounts` tests all of it in a browser with a pretend
 fingerprint reader.
 
+## Admin page
+
+`/admin/` is for the people who run the site. It lists booking requests, follows each
+session until the photos are delivered, and closes days for new bookings.
+
+- **Who sees it.** Only admins. Everyone else gets the normal "page not found" at `/admin/`, and
+  the account page shows an **Admin page** button to admins only.
+- **Adding or removing an admin.** Create a normal account on this site first. Then open the
+  [Admins workflow](https://github.com/christopherfickess/Photography-Studio-Website/actions/workflows/admins.yml), choose **Run workflow**, and type the username. Only people who can
+  change this repository can run it, and nothing on the site itself can make an admin. The log is
+  public, so it never shows the username. Admins of the travel site or the portfolio aren't admins here.
+- **Two steps.** An admin with a password also has to turn on the authenticator app. An admin
+  who only uses passkeys is fine as is.
+- **Requests** are kept for 12 months (`KEEP_FOR` in `worker/admin/requests.js`, and the privacy
+  page). The email is still sent as before. **Book this session** fills in the new session.
+- **Sessions** come from paid deposits or are added by hand. There is one a day. Moving or
+  cancelling one emails the client. Cancelling can refund what was paid on the site.
+- **Clients** are everyone with a request or a session, told apart by email address. Notes on
+  them are only for admins.
+- **Calendar** has the sessions, the days people asked for, reminders and days off.
+- **Replies.** `{name}` in a saved reply becomes the client's first name. The email opens in your own mail program.
+- **Visitors** has the page views. They are counted without cookies.
+- **Settings.** Days off and pausing new bookings work at once. Words, prices and booking rules
+  are changed in the content editor, which opens a pull request for each change.
+- **Activity** lists what admins changed, for 12 months. **Search** also downloads spreadsheets (CSV).
+
+`npm run admin` tests all of it in a browser.
+
 ## Structure
 
 ```
@@ -161,13 +189,14 @@ public/                   the site, published as it is
   account/                customer accounts and their security settings
   manage/                 where a client moves, cancels or pays for a booking
   thanks/, privacy/, terms/, 404.html
-  admin/                  the content editor (Decap CMS) and visitor counts
+  admin/                  the admin page, and the content editor (Decap CMS) in editor/
   _headers                security headers, and how long browsers keep photos and fonts
   js/, css/, fonts/, img/
 worker/                   server code
   index.mjs               every /api/ address, and the daily reminders
   studio.mjs              bookings, payments, emails and counts
   account/                customer accounts
+  admin/                  the admin page's server code, and who may open it
   travel.mjs              the travel fee estimate
   oauth.mjs               the content editor's sign-in
   store.mjs               reads and writes the database

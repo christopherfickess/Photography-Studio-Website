@@ -49,10 +49,8 @@ const later = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, args: ["--no-sandbox"] });
 try {
   {
-    const [home, editor, missing] = await Promise.all(["/", "/admin/", "/nothing-here/"].map((path) => fetch(BASE + path)));
+    const [home, missing] = await Promise.all(["/", "/nothing-here/"].map((path) => fetch(BASE + path)));
     assert.match(home.headers.get("content-security-policy"), /script-src 'self';/);
-    assert.match(editor.headers.get("content-security-policy"), /'unsafe-eval'/);
-    assert.equal(editor.headers.get("content-security-policy").match(/default-src/g).length, 1, "the editor has one policy, not two");
     assert.equal(missing.status, 404);
     assert.match(await missing.text(), /Page not found/);
     ok("pages carry the security headers, and a wrong address gets the 404 page");

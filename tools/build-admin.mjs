@@ -4,7 +4,7 @@
 import { copyFileSync, writeFileSync } from "node:fs";
 import { siteOrigin } from "./lib/site-origin.mjs";
 
-const folder = "public/admin";
+const folder = "public/admin/editor";
 copyFileSync("node_modules/decap-cms/dist/decap-cms.js", `${folder}/decap-cms.js`);
 writeFileSync(`${folder}/boot.js`, "// written by tools/build-admin.mjs\nwindow.CMS_MANUAL_INIT = true;\n");
 writeFileSync(`${folder}/init.js`, `// written by tools/build-admin.mjs\nCMS.init({ config: { backend: { base_url: ${JSON.stringify(siteOrigin)}, auth_endpoint: "api/oauth/auth" } } });\n`);

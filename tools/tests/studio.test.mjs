@@ -8,7 +8,7 @@ catalog.printSizes = { "12x18": 95, "16x20": 140, "24x36": 260, "30x40": 380 };
 Object.assign(catalog.booking, { minLeadDays: 7, closedWeekdays: [], blockedDates: [], refundFullDays: 14, slots: ["Morning", "Afternoon", "Golden hour"] });
 catalog.business = { ...catalog.business, name: "Test Studio" };
 import { createHmac } from "node:crypto";
-import { reportError, sendEmail, emailHtml, calendarInvite, manageToken, manageView, manageAct, handleRefund, sameOrigin, MAX_OPEN_HOLDS, handleRequest, sendReminders, exportData, alertOwner, availability, createCheckout, verifySignature, handleStripeEvent, collect, stats, tokenOk, dayProblem } from "../../worker/studio.mjs";
+import { reportError, sendEmail, emailHtml, calendarInvite, manageToken, manageView, manageAct, handleRefund, sameOrigin, MAX_OPEN_HOLDS, handleRequest, sendReminders, exportData, alertOwner, availability, createCheckout, verifySignature, handleStripeEvent, collect, tokenOk, dayProblem } from "../../worker/studio.mjs";
 
 const memStore = () => { const m = new Map(); return { get: async (k) => (m.has(k) ? structuredClone(m.get(k)) : null), setJSON: async (k, v) => void m.set(k, structuredClone(v)) }; };
 const NOW = Date.parse("2026-11-06T12:00:00Z");
@@ -69,8 +69,7 @@ const req = (h = {}) => new Request("https://s.test/api/collect", { headers: { "
 await collect(req(), { path: "/?x=1", ref: "https://google.com/q" }, { store, now: NOW });
 await collect(req({ dnt: "1" }), { path: "/a" }, { store, now: NOW });
 await collect(req({ "user-agent": "Googlebot" }), { path: "/a" }, { store, now: NOW });
-const s = await stats(2, { store, now: NOW });
-assert.equal(s.totalViews, 1); assert.deepEqual(s.topPages, { "/": 1 }); assert.deepEqual(s.topReferrers, { "google.com": 1 }); ok("counts respect DNT and bots, strip queries");
+assert.deepEqual(await store.get(`day:${new Date(NOW).toISOString().slice(0, 10)}`), { views: 1, paths: { "/": 1 }, refs: { "google.com": 1 } }); ok("counts respect DNT and bots, strip queries");
 assert.equal(tokenOk(new Request("https://s.test", { headers: { authorization: "Bearer " + "x".repeat(20) } }), env), true);
 assert.equal(tokenOk(new Request("https://s.test", { headers: { authorization: "Bearer wrong" } }), env), false);
 assert.equal(tokenOk(new Request("https://s.test"), { STATS_TOKEN: "" }), false); ok("stats token");

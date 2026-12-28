@@ -1,0 +1,127 @@
+/* The admin page. The panels, buttons and forms are the account page's (account.css). */
+fx-admin { display: block; min-height: 70vh; }
+.account select { width: 100%; min-height: 3rem; padding: 0.6rem 0.8rem; border: 1px solid #72877a; border-radius: 0; background: #0d1a14; color: var(--bone); font: inherit; }
+.account select:focus { outline: 2px solid var(--fox); outline-offset: 0; }
+.field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1rem; width: 100%; }
+.field-row .field-error { grid-column: 1 / -1; }
+.portal-panel > .field, .portal-panel > h2 + form, .portal-panel > .field + .account-actions, .account-details + .account-actions { margin-top: 1.25rem; }
+.portal-panel > :is(p, ul, form, .btn) + :is(form, .btn) { margin-top: 1.25rem; }
+.admin-note { margin-top: 0.75rem; }
+
+/* menu */
+.admin-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.35rem; max-width: 70rem; margin-bottom: 2rem; padding: 0.4rem; border: 1px solid var(--line); background: var(--panel); }
+.admin-tabs a { position: relative; display: grid; justify-items: center; gap: 0.25rem; padding: 0.6rem 0.1rem; font-size: 0.72rem; font-weight: 500; text-align: center; text-decoration: none; }
+.admin-tabs a:hover { background: var(--bg-2); }
+.admin-tabs a[aria-current="page"] { background: var(--bone); color: var(--bg); }
+.admin-tabs .admin-count { position: absolute; top: 0.2rem; left: calc(50% + 0.5rem); }
+.admin-icon { flex: none; width: 1.4rem; height: 1.4rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.admin-count { padding: 0.1rem 0.5rem; border-radius: 999px; background: var(--fox); color: #1a1210; font: 600 0.72rem/1.5 var(--sans); }
+@media (min-width: 900px) { .admin-tabs { grid-template-columns: repeat(10, minmax(0, 1fr)); } }
+
+/* headings and lists */
+.admin-title:focus { outline: none; }
+.account .admin-title { font-size: clamp(1.7rem, 1.2rem + 1.6vw, 2.4rem); }
+:is(.admin-title, .admin-card-head) + .account-hint { margin-top: 0.5rem; }
+.account-view > .admin-title + .portal-panel { margin-top: 1.25rem; }
+.admin-list { display: grid; gap: 1.25rem; max-width: 44rem; margin-top: 1.25rem; }
+.admin-list:empty { display: none; }
+.admin-list.is-wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); max-width: 70rem; }
+.admin-list .portal-panel, .admin-groups .portal-panel { margin-top: 0; max-width: none; }
+.admin-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; max-width: 44rem; }
+.admin-card-head.is-wide { flex-wrap: wrap; max-width: 70rem; }
+.admin-card h3 { overflow-wrap: anywhere; }
+.admin-card :is(.account-details, .account-actions, .field) { margin-top: 1rem; }
+.admin-mark { flex: none; padding: 0.15rem 0.65rem; border: 1px solid var(--line); border-radius: 999px; background: var(--bg-2); color: var(--bone); font: 600 0.75rem/1.5 var(--sans); }
+.admin-mark.is-waiting { border-color: var(--fox); background: var(--fox); color: #1a1210; }
+.admin-wide, .admin-search { max-width: 44rem; margin-top: 1.25rem; }
+.admin-quote { margin: 0.5rem 0 0.9rem; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
+.admin-client { display: flex; align-items: flex-start; gap: 0.9rem; }
+.admin-client > div { flex: 1; min-width: 0; }
+.admin-client h2 { overflow-wrap: anywhere; }
+.account .admin-client h2 + p { margin-bottom: 0; }
+.admin-badge { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: var(--mauve); color: var(--bg); font-weight: 600; }
+.admin-countdown { margin-top: 0.25rem; font-weight: 600; }
+.admin-links { margin-top: 0.75rem; }
+.admin-links li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 1rem; padding: 0.7rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.admin-links li:first-child { border-top: 0; }
+.admin-links a { font-weight: 600; }
+.admin-links span:not(.admin-mark) { color: var(--muted); font-size: var(--t-sm); }
+.admin-links .saved-notes { flex-basis: 100%; margin-top: 0; }
+.link-button { padding: 0.2rem 0; border: 0; background: none; color: var(--bone); font: inherit; font-size: var(--t-sm); text-decoration: underline; cursor: pointer; }
+.link-button:hover { color: var(--fox); }
+
+.admin-filters { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1.25rem; }
+.admin-filter { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 40px; padding: 0 0.9rem; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--bone); font: 500 var(--t-sm)/1 var(--sans); text-decoration: none; cursor: pointer; }
+.admin-filter:is([aria-pressed="true"], [aria-current]) { border-color: var(--bone); background: var(--bone); color: var(--bg); }
+.is-not-found, .account [data-kind][hidden], .account [data-kind-group][hidden] { display: none; }
+
+/* overview */
+.admin-paused { margin: 1.25rem 0 0; }
+.admin-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 0.75rem; max-width: 70rem; margin: 1.25rem 0; }
+.admin-tiles li > * { display: grid; height: 100%; padding: 0.9rem 1.1rem; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-size: var(--t-sm); text-decoration: none; }
+.admin-tiles a:hover { border-color: var(--fox); }
+.admin-tiles strong { color: var(--bone); font: 500 2.1rem/1.2 var(--display); }
+.admin-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 1.25rem; max-width: 70rem; margin-top: 1.25rem; }
+.admin-groups .portal-panel > :is(p, .account-actions, form) { margin-top: 0.75rem; }
+.admin-calm { display: flex; align-items: flex-start; gap: 0.9rem; }
+.admin-calm p { margin-top: 0.4rem; }
+:is(.admin-calm, .admin-empty) .admin-icon { width: 2.6rem; height: 2.6rem; padding: 0.55rem; border-radius: 50%; background: var(--mauve); color: var(--bg); }
+.admin-empty { display: grid; justify-items: start; gap: 0.6rem; margin-top: 1.25rem; }
+.admin-steps, .admin-starters { display: grid; gap: 1rem; margin-top: 1rem; }
+.admin-steps li { display: flex; align-items: flex-start; gap: 0.9rem; }
+.admin-steps a { font-weight: 600; }
+.admin-steps p { color: var(--muted); font-size: var(--t-sm); }
+.admin-step-mark { flex: none; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; border: 1.5px solid var(--mauve); border-radius: 50%; }
+.is-done .admin-step-mark { background: var(--mauve); color: var(--bg); }
+.admin-step-mark .admin-icon { width: 1rem; height: 1rem; stroke-width: 2.4; }
+.admin-steps .is-done { color: var(--muted); }
+.admin-reminders label { flex: 1 1 100%; }
+.admin-reminders .account-check span { color: var(--bone); font-size: var(--t-md); }
+.admin-reminders .is-done .account-check span { color: var(--muted); text-decoration: line-through; }
+.admin-starters li { padding-top: 1rem; border-top: 1px solid var(--line); }
+
+/* activity */
+.admin-day { max-width: 44rem; margin-top: 1.5rem; }
+.admin-log { margin-top: 0.75rem; }
+.admin-log li { display: flex; gap: 0.8rem; padding: 0.7rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.admin-log .admin-icon { color: var(--mauve); }
+
+/* calendar: a phone lists only the days with something on them, a wide screen shows the month as a grid */
+.calendar-key { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin-top: 1rem; color: var(--muted); font-size: var(--t-sm); }
+.calendar-key li { padding-left: 0.5rem; border-left: 4px solid var(--kind); }
+.calendar { display: grid; gap: 0.5rem; max-width: 70rem; margin-top: 1.25rem; }
+.calendar li { display: grid; align-content: start; gap: 0.4rem; padding: 0.6rem; border: 1px solid var(--line); background: var(--panel); }
+.calendar .is-today { border-color: var(--bone); }
+.calendar time { font-size: var(--t-sm); font-weight: 600; }
+.calendar-event { padding: 0.3rem 0.5rem; border-left: 4px solid var(--kind); background: var(--bg-2); font-size: var(--t-sm); line-height: 1.4; text-decoration: none; overflow-wrap: anywhere; }
+.calendar-event:hover { text-decoration: underline; }
+.is-session { --kind: var(--fox); }
+.is-asked { --kind: var(--bone); }
+.is-reminder { --kind: var(--mauve); }
+.is-off { --kind: #72877a; }
+@media (max-width: 860px) { .calendar .is-empty { display: none; } }
+@media (min-width: 861px) {
+  .calendar { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .calendar li { min-height: 6.5rem; }
+  .calendar.starts-1 li:first-child { grid-column-start: 2; }
+  .calendar.starts-2 li:first-child { grid-column-start: 3; }
+  .calendar.starts-3 li:first-child { grid-column-start: 4; }
+  .calendar.starts-4 li:first-child { grid-column-start: 5; }
+  .calendar.starts-5 li:first-child { grid-column-start: 6; }
+  .calendar.starts-6 li:first-child { grid-column-start: 7; }
+}
+
+/* visitors */
+.visit-chart svg { display: block; width: 100%; height: 8rem; margin-top: 0.75rem; border-bottom: 1px solid #72877a; }
+.visit-bar { fill: var(--fox); }
+.visit-hit { fill: transparent; }
+.visit-chart g:hover .visit-bar { fill: var(--bone); }
+.visit-chart figcaption { display: flex; justify-content: space-between; margin-top: 0.4rem; color: var(--muted); font-size: var(--t-sm); }
+.visit-table { width: 100%; border-collapse: collapse; }
+.visit-table caption { margin-bottom: 0.5rem; font: 500 var(--t-lg)/1.2 var(--display); text-align: left; }
+.visit-table :is(th, td) { padding: 0.5rem 0; border-top: 1px solid var(--line); font-weight: 400; text-align: left; overflow-wrap: anywhere; }
+.visit-table thead :is(th, td) { border-top: 0; color: var(--muted); font-size: var(--t-sm); }
+.visit-table :is(th, td):last-child { padding-left: 1rem; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* The walking fox would cross the forms and lists here. */
+.walker { display: none; }
