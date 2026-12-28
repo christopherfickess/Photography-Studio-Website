@@ -1,12 +1,13 @@
 import { Component, html, link } from "../core.js";
 import { accountHint } from "../lib/account-hint.js";
+import { watchSignOut } from "../lib/sign-out.js";
 import { personIcon, profilePhoto } from "./person-icon.js";
 
 const url = (href) => (/^(https?:|mailto:|tel:|\/)/.test(href) ? href : link(href));
 
 // Shown in the menu. Without an account in this browser it offers both forms.
-const accountLinks = ({ href, label, signUp, logIn }, hint) =>
-  hint ? html`<a href="${link(href)}">${label}</a>` : html`<a href="${link(`${href}#sign-up`)}">${signUp}</a><a href="${link(`${href}#sign-in`)}">${logIn}</a>`;
+const accountLinks = ({ href, label, signIn, signUp, signOut }, hint) =>
+  hint ? html`<a href="${link(href)}">${label}</a><button type="button" data-sign-out>${signOut}</button><span role="alert"></span>` : html`<a href="${link(`${href}#sign-in`)}">${signIn}</a><a href="${link(`${href}#sign-up`)}">${signUp}</a>`;
 
 // <fx-header data-from="site">  A floating wordmark and a Menu button.
 // The menu is a full-screen overlay at every screen size, so the page
@@ -49,6 +50,7 @@ export class SiteHeader extends Component {
     });
     document.addEventListener("account-hint", () => this.updateAccount());
     if (accountHint()) this.updateAccount();
+    watchSignOut(this.querySelector(".nav-account-links"), () => this.close());
     // Clear over the hero, solid once the page scrolls.
     const head = this.querySelector(".site-head");
     const onScroll = () => head.classList.toggle("is-solid", window.scrollY > 40);
