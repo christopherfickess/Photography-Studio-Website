@@ -43,9 +43,9 @@ with its DNS record and certificate. Setup only adds what is missing, so it is
 safe to run again.
 
 1. **Create a Cloudflare API token.** Open [this link](https://dash.cloudflare.com/profile/api-tokens?permissionGroupKeys=%5B%7B%22key%22%3A%22workers_scripts%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22workers_routes%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22dns%22%2C%22type%22%3A%22edit%22%7D%2C%7B%22key%22%3A%22zone%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22account_settings%22%2C%22type%22%3A%22read%22%7D%2C%7B%22key%22%3A%22d1%22%2C%22type%22%3A%22edit%22%7D%5D&accountId=%2A&zoneId=all&name=Photography%20Studio%20deploy),
-   which fills in the first six permissions, and add the last three yourself.
+   which fills in the first six permissions, and add the last five yourself.
    Under Zone Resources, choose only `starlight-dogfood.me`. If you saved the
-   travel site's token, you can use that one instead: it has everything this needs.
+   travel site's token, you can use that one instead.
 
    | Scope | Permission | Access | Why |
    | --- | --- | --- | --- |
@@ -58,6 +58,8 @@ safe to run again.
    | Account | **Email Sending** | Edit | Turn on the emails to you |
    | Account | **Email Routing Addresses** | Edit | Register your inbox |
    | Account | **Turnstile** | Edit | Create the bot check for sign-up (optional) |
+   | Zone | **Email Routing Rules** | Edit | Bring answers to your replies back to the admin page (optional) |
+   | Zone | **Zone Settings** | Edit | The same (optional) |
 
    To add a permission to a token you already have, open
    [API Tokens](https://dash.cloudflare.com/profile/api-tokens), choose **...** >
@@ -167,12 +169,23 @@ session until the photos are delivered, and closes days for new bookings.
   who only uses passkeys is fine as is.
 - **Requests** are kept for 12 months (`KEEP_FOR` in `worker/admin/requests.js`, and the privacy
   page). The email is still sent as before. **Book this session** fills in the new session.
+- **Replies from the admin page** go out through Resend and count toward its free 100 emails a day. The client's
+  answer goes to `REPLY_ADDRESS` (`wrangler.jsonc`) with a key after a `+` that says which request it is about.
+  Cloudflare's Email Routing hands it to `worker/conversation/`, which keeps it under the request and emails you
+  that it came. Files aren't kept: the original email is forwarded to `CONTACT_TO`, and so is any answer that can't be saved.
+  `worker/conversation/` is the same on the portfolio and the travel site, except for `site.js`.
+  - **Set up once:** `tools/setup-replies.mjs` does it after each deploy, with the two optional Zone permissions
+    in the table above and `RESEND_API_KEY`. It turns on Email Routing for the domain, which adds MX records to it. After adding
+    the permissions, run the [Deploy workflow](https://github.com/christopherfickess/Photography-Studio-Website/actions/workflows/deploy.yml) again.
+    Until then **Reply by email** opens your own mail program.
+  - **By hand instead:** in Compute > Email Service > Email Routing, turn it on for the domain, turn on subaddressing in its
+    settings, and add a rule that sends `REPLY_ADDRESS` to this site's Worker. Then give the Worker a secret `REPLIES_ON` with the value `yes`.
 - **Sessions** come from paid deposits or are added by hand. There is one a day. Moving or
   cancelling one emails the client. Cancelling can refund what was paid on the site.
 - **Clients** are everyone with a request or a session, told apart by email address. Notes on
   them are only for admins.
 - **Calendar** has the sessions, the days people asked for, reminders and days off.
-- **Replies.** `{name}` in a saved reply becomes the client's first name. The email opens in your own mail program.
+- **Replies.** `{name}` in a saved reply becomes the client's first name.
 - **Visitors** has the page views. They are counted without cookies.
 - **Settings.** Days off and pausing new bookings work at once. Words, prices and booking rules
   are changed in the content editor, which opens a pull request for each change.

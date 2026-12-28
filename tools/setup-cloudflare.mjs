@@ -17,10 +17,11 @@ import { pathToFileURL } from "node:url";
 const API = "https://api.cloudflare.com/client/v4";
 const STRIPE_EVENTS = ["checkout.session.completed", "charge.refunded"];
 
+// A call with a body creates something, unless method says otherwise.
 export function cloudflareClient(token) {
-  return async function call(path, body) {
+  return async function call(path, body, method = body ? "POST" : "GET") {
     const response = await fetch(API + path, {
-      method: body ? "POST" : "GET",
+      method,
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: body && JSON.stringify(body),
     });

@@ -26,7 +26,7 @@ const resend = createServer((request, response) => {
 }).listen(4529);
 const pinFor = (address) => until(`a PIN for ${address}`, () => clientEmails.find(({ to, subject }) => to[0] === address && subject.includes("is your PIN"))?.subject.slice(0, 6));
 
-const server = spawn(process.execPath, [wrangler, "dev", "--port", String(PORT), "--host", `localhost:${PORT}`, "--upstream-protocol", "http", "--persist-to", folder, "--var", "CONTACT_TO:inbox@example.com", "--var", "MANAGE_SECRET:link-secret", "--var", "RESEND_API_KEY:test", "--var", "RESEND_URL:http://localhost:4529/", "--show-interactive-dev-session=false"], { stdio: "ignore" });
+const server = spawn(process.execPath, [wrangler, "dev", "--port", String(PORT), "--host", `localhost:${PORT}`, "--upstream-protocol", "http", "--persist-to", folder, "--var", "CONTACT_TO:inbox@example.com", "--var", "MANAGE_SECRET:link-secret", "--var", "RESEND_API_KEY:test", "--var", "RESEND_URL:http://localhost:4529/", "--var", "REPLIES_ON:yes", "--show-interactive-dev-session=false"], { stdio: "ignore" });
 process.on("exit", () => { server.kill(); rmSync(folder, { recursive: true, force: true }); });
 await until("wrangler dev", async () => { try { return (await fetch(`${BASE}/api/account`)).ok; } catch { return false; } });
 
@@ -149,9 +149,29 @@ try {
     await page.goto(`${BASE}/admin/#requests`);
     await page.locator(".admin-card", { hasText: "A walk by the <b>lake</b>" }).waitFor();
     assert.equal(await page.textContent(".admin-tabs .admin-count"), "1 waiting");
+    const card = page.locator(".admin-card", { hasText: "A walk by the" });
+    await card.locator(".talk-reply summary").click();
     await page.locator("[data-reply]").selectOption({ label: "First answer" });
-    assert.match(await page.getAttribute("[data-mail]", "href"), /^mailto:pat%40example\.com\?.*&body=Hi%20Pat%2C/);
+    assert.match(await card.locator("textarea").inputValue(), /^Hi Pat,/);
     await look("requests");
+    await newAddress();
+    // A reply goes out from the page, and what the client writes back shows up under the request.
+    await card.locator("textarea").fill("Hi Pat,\n\n<b>gladly</b>.");
+    await card.locator(".talk-reply [type=submit]").click();
+    await status("Sent to Pat Lee");
+    const reply = await until("the reply", () => clientEmails.find(({ subject }) => subject === "Re: Your session request"));
+    assert.deepEqual(reply.to, ["pat@example.com"]);
+    await card.locator(".talk-entry.is-mine", { hasText: "<b>gladly</b>" }).waitFor();
+    assert.equal(await page.locator(".admin-tabs .admin-count").count(), 0);
+    const answered = await fetch(`${BASE}/cdn-cgi/local/email?from=pat%40example.com&to=${encodeURIComponent(reply.reply_to)}`, { method: "POST", body: ["From: Pat <pat@example.com>", `To: ${reply.reply_to}`, "Subject: Re: Your session request", "Message-ID: <1@mail.example>", "Content-Type: text/plain; charset=utf-8", "", "How <i>nice</i>!", "", "> gladly"].join("\r\n") });
+    assert.ok(answered.ok, await answered.text());
+    await page.goto(`${BASE}/admin/`);
+    await page.locator(".admin-links li", { hasText: "How <i>nice</i>!" }).locator("a").click();
+    await card.locator("text=New reply").waitFor();
+    assert.equal(await card.locator(".talk-entry").count(), 2);
+    await card.locator(".talk-reply summary").click();
+    await look("conversation");
+    await newAddress();
     await page.click("[data-action=answered-0]");
     await status("Marked as answered");
     await page.click("text=Book this session");

@@ -32,6 +32,8 @@
     // Emails to clients, about bookings and accounts, go through Resend, because Cloudflare's free plan can't email them.
     // The domain has to be verified there. The travel site and the portfolio share it, because the free plan allows three.
     "BOOKINGS_FROM": "foxandfern@mail.starlight-dogfood.me",
+    // Where clients' answers go. tools/setup-replies.mjs has Cloudflare hand them to this Worker (worker/conversation/).
+    "REPLY_ADDRESS": "photography-reply@starlight-dogfood.me",
     "RESEND_URL": "https://api.resend.com/emails",
     "ACCOUNT_FROM": "foxandfern@mail.starlight-dogfood.me",
     "STRIPE_URL": "https://api.stripe.com/v1",
@@ -56,5 +58,5 @@
 
   // Secrets never go in this file. They come from GitHub (see .github/workflows/deploy.yml), except
   // MANAGE_SECRET, STRIPE_WEBHOOK_SECRET, and the bot check's TURNSTILE_SITE_KEY and TURNSTILE_SECRET,
-  // which tools/setup-cloudflare.mjs makes.
+  // which tools/setup-cloudflare.mjs makes, and REPLIES_ON, which tools/setup-replies.mjs sets once clients' answers can arrive.
 }

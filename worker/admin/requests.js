@@ -1,6 +1,7 @@
 // Booking requests, kept for the admins to work from.
 import { ApiError, json, now } from "../account/http.js";
 import { findSession } from "../account/sessions.js";
+import { exportConversation, withConversations } from "../conversation/index.js";
 
 const KEEP_FOR = 365 * 24 * 3600; // also in public/privacy/index.html
 const MOST = 5000;
@@ -27,15 +28,15 @@ export async function keepInquiry(request, env, { name, email, session: wanted, 
 export async function listInquiries(env) {
   const [, { results }] = await env.DB.batch([
     env.DB.prepare("DELETE FROM inquiries WHERE created_at <= ?").bind(now() - KEEP_FOR),
-    env.DB.prepare(`SELECT inquiries.id, users.name AS account, inquiries.name, email, session, date, slot, location, travel, message, status, inquiries.created_at AS createdAt
-      FROM inquiries LEFT JOIN users ON users.id = user_id ORDER BY status = 'closed', inquiries.id DESC LIMIT ?`).bind(SHOWN),
+    env.DB.prepare(`SELECT inquiries.id, users.name AS account, inquiries.name, email, session, date, slot, location, travel, message, status, waiting, inquiries.created_at AS createdAt
+      FROM inquiries LEFT JOIN users ON users.id = user_id ORDER BY waiting DESC, status = 'closed', inquiries.id DESC LIMIT ?`).bind(SHOWN),
   ]);
-  return results;
+  return withConversations(env, results);
 }
 
 export async function markInquiry(request, env, body) {
   if (!STATUSES.includes(body.status)) throw new ApiError(400, "That can't be done with a request.");
-  const { meta } = await env.DB.prepare("UPDATE inquiries SET status = ? WHERE id = ?").bind(body.status, Number(body.id) || 0).run();
+  const { meta } = await env.DB.prepare("UPDATE inquiries SET status = ?, waiting = 0 WHERE id = ?").bind(body.status, Number(body.id) || 0).run();
   if (!meta.changes) throw new ApiError(404, "That request isn't there any more.");
   return json({ ok: true });
 }
@@ -47,6 +48,6 @@ export async function deleteInquiry(request, env, body) {
 
 // For the person's own download of their data.
 export async function exportInquiries(env, userId) {
-  const { results } = await env.DB.prepare("SELECT name, email, session, date, slot, location, travel, message, created_at AS createdAt FROM inquiries WHERE user_id = ? ORDER BY id").bind(userId).all();
-  return results.map(({ createdAt, ...rest }) => ({ ...rest, sent: new Date(createdAt * 1000).toISOString() }));
+  const { results } = await env.DB.prepare("SELECT id, name, email, session, date, slot, location, travel, message, created_at AS createdAt FROM inquiries WHERE user_id = ? ORDER BY id").bind(userId).all();
+  return Promise.all(results.map(async ({ id, createdAt, ...rest }) => ({ ...rest, sent: new Date(createdAt * 1000).toISOString(), emails: await exportConversation(env, id) })));
 }
