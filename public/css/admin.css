@@ -127,14 +127,6 @@ fx-admin { display: block; min-height: 70vh; }
 .walker { display: none; }
 
 /* the emails under a request */
-.talk { display: grid; gap: 0.75rem; margin: 1.25rem 0 0; padding: 0; list-style: none; }
-.talk-entry { max-width: 90%; padding: 0.75rem 1rem; border: 1px solid var(--line); overflow-wrap: anywhere; }
-.talk-entry.is-mine { justify-self: end; background: var(--bg-2); }
-.talk-from { font-size: var(--t-sm); font-weight: 600; }
-.talk-from span { margin-left: 0.4rem; font-weight: 400; color: var(--muted); }
-.talk-text { margin-top: 0.35rem; white-space: pre-line; }
-.talk-files { margin-top: 0.35rem; font-size: var(--t-sm); }
-.account .talk-entry details { margin-top: 0.6rem; padding-top: 0; border-top: 0; }
 .account .talk-reply { margin-top: 1.25rem; padding-top: 0; border-top: 0; }
 .account .talk-reply summary { width: fit-content; list-style: none; }
 .account .talk-reply summary::-webkit-details-marker { display: none; }

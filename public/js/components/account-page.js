@@ -10,6 +10,7 @@ import { emailField, optionalFields, typedProfile } from "../lib/profile-fields.
 import { Photo } from "../lib/photo.js";
 import { squarePhoto } from "../lib/profile-photo.js";
 import { signOut } from "../lib/sign-out.js";
+import { accountTalk, isWriting, newReplies, openReplies, watchAccountTalk } from "./account-conversation.js";
 import { AccountView } from "./account-view.js";
 import { personIcon, profilePhoto } from "./person-icon.js";
 
@@ -19,7 +20,8 @@ const day = (seconds) => new Date(seconds * 1000).toLocaleDateString("en-US", { 
 // Signing up, signing in, and the account itself. Which of those shows depends
 // on what the server says, so nothing here is private until it answers. The
 // menu links straight to a form with #sign-up or #sign-in, and reset emails
-// link here with #reset= and a one-time token. Signing out ends at #signed-out.
+// link here with #reset= and a one-time token. Emails
+// with a reply link here with #replies. Signing out ends at #signed-out.
 export class AccountPage extends AccountView {
   static tag = "fx-account";
 
@@ -28,7 +30,11 @@ export class AccountPage extends AccountView {
     super.afterRender();
     window.addEventListener("hashchange", () => {
       if (this.takeResetLink() || window.location.hash === "#signed-out") this.load().catch((error) => this.say(error.message));
-      else if (this.signedOut) this.showSignedOut();
+      else if (this.signedOut) {
+        this.wantsReplies ||= window.location.hash === "#replies";
+        this.showSignedOut();
+      }
+      else if (this.account && window.location.hash === "#replies") this.goToReplies();
     });
     // Coming back to this tab picks up what was changed on another device.
     document.addEventListener("visibilitychange", () => {
@@ -49,15 +55,23 @@ export class AccountPage extends AccountView {
     if (this.resetToken) return this.showReset();
     const account = await callAccount();
     this.signedOut = !account.signedIn;
+    if (window.location.hash === "#replies") this.wantsReplies = true; // also after signing in
     this.botCheckKey = account.botCheck;
     setAccountHint(account.signedIn ? { photo: account.photo } : null);
     if (account.signedIn) {
       // Drop #sign-in from the address, or signing out would open that form again.
       history.replaceState(null, "", window.location.pathname);
       this.showAccount(account, options);
+      if (this.wantsReplies) this.goToReplies();
     } else {
       this.showSignedOut();
     }
+  }
+
+  goToReplies() {
+    this.wantsReplies = false;
+    history.replaceState(null, "", window.location.pathname);
+    openReplies(this, this.account.requests);
   }
 
   // Shows the account again, but only if something is different.
@@ -68,13 +82,13 @@ export class AccountPage extends AccountView {
 
   // An open note or half a PIN is typing that isn't saved yet.
   isEditing() {
-    return Boolean(this.view.querySelector("details[open]") || this.view.querySelector("[data-form=email-pin]")?.elements.code.value);
+    return Boolean(this.view.querySelector("details[open]:not(.account-talk, .account-talk *)") || isWriting(this.view) || this.view.querySelector("[data-form=email-pin]")?.elements.code.value);
   }
 
   showSignedOut() {
     this.account = null;
     if (window.location.hash === "#sign-up") this.showSignUp();
-    else if (window.location.hash === "#sign-in") this.showSignIn();
+    else if (window.location.hash === "#sign-in" || this.wantsReplies) this.showSignIn();
     else this.showStart();
     if (window.location.hash === "#signed-out") {
       history.replaceState(null, "", window.location.pathname);
@@ -308,17 +322,20 @@ export class AccountPage extends AccountView {
     return html`
       <section class="portal-panel" aria-labelledby="requests-title">
         <h2 id="requests-title">Past requests</h2>
-        ${requests.length ? "" : html`<p>Booking requests you send while signed in show up here. <a href="${link("#contact")}">Book a session</a>.</p>`}
+        ${requests.length ? "" : html`<p>Booking requests you send while signed in show up here, with the replies. <a href="${link("#contact")}">Book a session</a>.</p>`}
         <ul class="security-list">
           ${requests.map(
             (request, index) => html`
-              <li class="security-row">
-                <div>
-                  <p class="security-what">${request.session || "Not sure yet"}</p>
-                  <p class="security-when">Sent ${day(request.createdAt)}</p>
-                  <p class="security-when">${[request.date && `For ${request.date}`, request.slot, request.location].filter(Boolean).join(" \u00b7 ")}</p>
+              <li>
+                <div class="security-row">
+                  <div>
+                    <p class="security-what">${request.session || "Not sure yet"}</p>
+                    <p class="security-when">Sent ${day(request.createdAt)}</p>
+                    <p class="security-when">${[request.date && `For ${request.date}`, request.slot, request.location].filter(Boolean).join(" \u00b7 ")}</p>
+                  </div>
+                  <button class="btn btn-small btn-ghost" type="button" data-action="remove-request-${index}">Remove<span class="visually-hidden"> the request from ${day(request.createdAt)}</span></button>
                 </div>
-                <button class="btn btn-small btn-ghost" type="button" data-action="remove-request-${index}">Remove<span class="visually-hidden"> the request from ${day(request.createdAt)}</span></button>
+                ${accountTalk(request, index)}
               </li>`
           )}
         </ul>
@@ -397,6 +414,7 @@ export class AccountPage extends AccountView {
           <div>
             <h2 id="account-title" tabindex="-1">Hello, ${account.name}</h2>
             <p>Member since ${day(account.createdAt)}</p>
+            ${newReplies(account.requests)}
           </div>
         </div>
         <div class="account-actions">
@@ -432,6 +450,7 @@ export class AccountPage extends AccountView {
         this.say("Photo removed from your account.");
       });
     });
+    account.requests.forEach((request, index) => watchAccountTalk(this, request, index, "requests"));
     account.requests.forEach(({ id }, index) =>
       this.onClick(`remove-request-${index}`, async () => {
         await callAccount("/requests/remove", { id });
