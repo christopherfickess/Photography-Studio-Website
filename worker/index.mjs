@@ -60,9 +60,10 @@ async function takeRequest(request, deps) {
   if (await tooMany(deps.env.FORM_RATE_LIMIT, request)) return answer(json(429, { error: "slow-down" }));
   const body = plainForm ? Object.fromEntries(new URLSearchParams(await request.text())) : await readJson(request);
   if (!body) return answer(json(400, { error: "bad-json" }));
-  const response = await handleRequest(body, { ...deps, keep: (inquiry) => keepInquiry(request, deps.env, inquiry) });
+  let receivedId;
+  const response = await handleRequest(body, { ...deps, keep: async (inquiry) => (receivedId = await keepInquiry(request, deps.env, inquiry)) });
   if (!response.ok || body["bot-field"]) return answer(response);
-  return answer(json(200, { ok: true, saved: await rememberRequest(request, deps.env, body) }));
+  return answer(json(200, { ok: true, saved: await rememberRequest(request, deps.env, body, receivedId) }));
 }
 
 async function manage(request, deps) {

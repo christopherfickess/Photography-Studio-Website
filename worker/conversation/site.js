@@ -10,3 +10,7 @@ export const SUBJECT = "Your session request";
 export const SENT_WITH = `the booking form on ${new URL(catalog.origin).host}`;
 // The request's number goes at the end.
 export const ADMIN_LINK = `${catalog.origin}/admin/#requests=`;
+
+// The visitors' own list of what they sent, on their account page. received_id in it is the id in TABLE.
+export const ACCOUNT_LIST = "session_requests";
+export const ACCOUNT_LINK = `${catalog.origin}/account/#replies`;

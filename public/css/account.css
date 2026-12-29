@@ -95,7 +95,7 @@ fx-account, fx-security { display: block; min-height: 22rem; }
 .security-list:empty { display: none; }
 .security-list:last-child { margin-bottom: 0; }
 .account h2 + .security-list { margin-top: 1rem; }
-.security-list li { padding: 0.9rem 0; border-top: 1px solid var(--line); }
+.security-list > li { padding: 0.9rem 0; border-top: 1px solid var(--line); }
 .security-list details { margin-top: 0.5rem; padding-top: 0; border-top: 0; }
 .security-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .security-row .btn { flex: none; }
@@ -104,6 +104,21 @@ fx-account, fx-security { display: block; min-height: 22rem; }
 .saved-photo { display: flex; align-items: flex-start; gap: 1rem; }
 .saved-photo-img { flex: none; width: 6rem; height: 4.5rem; object-fit: cover; }
 .saved-notes { margin-top: 0.5rem; white-space: pre-line; overflow-wrap: anywhere; }
+
+/* conversations, also on the admin page */
+.talk { display: grid; gap: 0.75rem; margin: 1.25rem 0 0; padding: 0; list-style: none; }
+.talk-entry { max-width: 90%; padding: 0.75rem 1rem; border: 1px solid var(--line); overflow-wrap: anywhere; }
+.talk-entry.is-mine { justify-self: end; background: var(--bg-2); }
+.talk-from { font-size: var(--t-sm); font-weight: 600; }
+.talk-from span { margin-left: 0.4rem; font-weight: 400; color: var(--muted); }
+.talk-text { margin-top: 0.35rem; white-space: pre-line; }
+.talk-files { margin-top: 0.35rem; font-size: var(--t-sm); }
+.account .talk-entry details { margin-top: 0.6rem; padding-top: 0; border-top: 0; }
+.account .account-talk { margin-top: 0.75rem; }
+.account-talk form { display: grid; justify-items: start; gap: 1rem; margin-top: 1.25rem; }
+.account-talk .field { width: 100%; }
+.talk-new { margin-left: 0.5rem; padding: 0.15rem 0.65rem; border-radius: 999px; background: var(--fox); color: #1a1210; font-size: 0.75rem; font-weight: 600; }
+.account .talk-notice { margin-top: 0.35rem; font-weight: 600; }
 
 /* backup codes */
 .code-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: 0.5rem 1.5rem; margin-bottom: 1.25rem; padding: 1rem; background: rgba(0, 0, 0, 0.3); }

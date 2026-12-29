@@ -52,15 +52,15 @@ export const removeRequest = removeFrom("session_requests");
 
 const clip = (value, maxLength) => String(value ?? "").trim().slice(0, maxLength);
 
-// Called once a booking request is sent. Returns whether it was saved. It never
-// fails, because the request itself has already gone through.
-export async function rememberRequest(request, env, { session: wanted, date, slot, location }) {
+// Called once a booking request is sent. receivedId is its number in inquiries.
+// Returns whether it was saved. It never fails, because the request itself has already gone through.
+export async function rememberRequest(request, env, { session: wanted, date, slot, location }, receivedId) {
   try {
     const session = await findSession(request, env);
     if (!session) return false;
     await env.DB.batch([
-      env.DB.prepare("INSERT INTO session_requests (user_id, session, date, slot, location, created_at) VALUES (?, ?, ?, ?, ?, ?)")
-        .bind(session.user_id, clip(wanted, 60), clip(date, 10), clip(slot, 40), clip(location, 120), now()),
+      env.DB.prepare("INSERT INTO session_requests (user_id, session, date, slot, location, created_at, received_id) VALUES (?, ?, ?, ?, ?, ?, ?)")
+        .bind(session.user_id, clip(wanted, 60), clip(date, 10), clip(slot, 40), clip(location, 120), now(), receivedId ?? null),
       env.DB.prepare("DELETE FROM session_requests WHERE user_id = ?1 AND id NOT IN (SELECT id FROM session_requests WHERE user_id = ?1 ORDER BY id DESC LIMIT ?2)").bind(session.user_id, MAX_REQUESTS),
     ]);
     return true;
