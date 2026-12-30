@@ -488,7 +488,7 @@ export default {
       },
       {
         "title": "How I work",
-        "text": "Say what a session is like: how long it runs, how you direct, and how soon people see their photos."
+        "text": "A session runs from one hour to a full day, and the light sets the schedule. Your edited photos arrive in a private online gallery within two weeks."
       }
     ]
   },
@@ -538,7 +538,7 @@ export default {
   "faq": [
     {
       "q": "How far will you travel?",
-      "a": "Replace with your travel area and any fees."
+      "a": "The first 60 miles are included. Beyond that there is a travel fee, and I confirm the final amount before the session."
     },
     {
       "q": "What if the weather is bad?",

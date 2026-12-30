@@ -2,7 +2,7 @@
   "items": [
     {
       "q": "How far will you travel?",
-      "a": "Replace with your travel area and any fees."
+      "a": "The first 60 miles are included. Beyond that there is a travel fee, and I confirm the final amount before the session."
     },
     {
       "q": "What if the weather is bad?",
