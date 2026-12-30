@@ -31,10 +31,10 @@ export default {
       "href": "#contact"
     },
     "location": {
-      "place": "Jackson, Wyoming",
-      "lat": 43.4799,
-      "lon": -110.7624,
-      "timeZone": "America/Denver"
+      "place": "Oklahoma City, Oklahoma",
+      "lat": 35.4676,
+      "lon": -97.5164,
+      "timeZone": "America/Chicago"
     },
     "theme": {
       "accent": "#d9622b",
@@ -100,7 +100,7 @@ export default {
       "type": "ProfessionalService",
       "phone": "",
       "priceRange": "$$",
-      "region": "WY",
+      "region": "OK",
       "country": "US"
     },
     "footnote": "A website template by Chris Fickess. The business, prices, and photos are placeholders.",
