@@ -484,7 +484,7 @@ export default {
     "blocks": [
       {
         "title": "My story",
-        "text": "My first engineering role was at Tinker Air Force Base, doing DevSecOps on systems that couldn't afford to be wrong. From there I moved to Boeing, eventually leading the team as Senior Lead Site Reliability Engineer and Senior Lead Platform Engineer over three years in Oklahoma City. My current work is at Mattermost, building agentic chat systems that turn a chat window into an actual operations console."
+        "text": "By day, I'm a software guy. I got my start at Tinker Air Force Base, spent three years at Boeing here in Oklahoma City, and now I build chat tools at Mattermost."
       },
       {
         "title": "How I work",
