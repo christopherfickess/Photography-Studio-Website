@@ -71,7 +71,7 @@ try {
   };
 
   await fill("pat@example.com");
-  await Promise.all([page.waitForURL("**/thanks/"), page.click("text=Send request")]);
+  await Promise.all([page.waitForURL("**/thanks/"), page.click("text=Send demo request")]);
   await until("the owner's email", () => log.includes("New request: Pat Lee"));
   assert.equal(clientMails.shift().subject, "We received your request");
   ok("a request reaches the owner and the client");
@@ -111,7 +111,7 @@ try {
   await withoutScripts.fill("#name", "Sam");
   await withoutScripts.fill("#email", "sam@example.com");
   await withoutScripts.fill("#message", "No scripts here");
-  await Promise.all([withoutScripts.waitForURL("**/thanks/"), withoutScripts.click("text=Send request")]);
+  await Promise.all([withoutScripts.waitForURL("**/thanks/"), withoutScripts.click("text=Send demo request")]);
   await until("the owner's email", () => log.includes("New request: Sam"));
   ok("the form works with scripts off");
 } finally {

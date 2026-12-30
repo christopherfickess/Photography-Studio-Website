@@ -134,6 +134,7 @@
         <p>Tell me where, when, and what the photos are for. I reply within two business days.</p>
       </div>
       <form class="contact-form" method="POST" action="/api/request">
+        <p class="form-demo"><strong>This is a demo form.</strong> No real session gets booked, so please don't send a real request.</p>
         <p class="hp" aria-hidden="true"><label>Leave this empty <input name="bot-field" tabindex="-1" autocomplete="off" /></label></p>
         <label for="name">Your name</label>
         <input id="name" name="name" type="text" autocomplete="name" required />
@@ -151,7 +152,7 @@
         <p class="light-note" id="light-note" aria-live="polite"></p>
         <label for="message">Tell me about it</label>
         <textarea id="message" name="message" rows="5" required></textarea>
-        <button class="btn" type="submit">Send request</button>
+        <button class="btn" type="submit">Send demo request</button>
       </form>
     </section>
   </main>
