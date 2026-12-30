@@ -76,10 +76,13 @@ img { display: block; max-width: 100%; height: auto; }
 .btn-ghost:hover { background: var(--bone); color: var(--bg); }
 
 /* header: floating wordmark + menu button over a full-screen menu */
+/* The demo bar scrolls away. The header starts under it, over the page, then sticks to the top. */
+.demo-bar { padding: 0.5rem var(--gutter); background: var(--bone); color: var(--bg); font-size: var(--t-sm); line-height: 1.5; text-align: center; }
+
+fx-header { position: sticky; top: 0; z-index: 30; display: block; height: 0; }
 .site-head {
-  position: fixed;
+  position: absolute;
   inset: 0 0 auto 0;
-  z-index: 30;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -163,7 +166,7 @@ img { display: block; max-width: 100%; height: auto; }
   position: relative;
   display: flex;
   align-items: flex-end;
-  min-height: 100svh;
+  min-height: calc(100svh - 2.25rem); /* less the demo bar */
   overflow: hidden;
 }
 fx-hero { display: contents; }
