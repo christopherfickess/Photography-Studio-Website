@@ -484,7 +484,7 @@ export default {
     "blocks": [
       {
         "title": "My story",
-        "text": "By day, I'm a software guy. I got my start at Tinker Air Force Base, spent three years at Boeing here in Oklahoma City, and now I build chat tools at Mattermost."
+        "text": "By day, I'm a software guy. I started at Tinker Air Force Base, spent three years at Boeing here in Oklahoma City, and now I build chat tools at Mattermost. The camera is the other half of the story."
       },
       {
         "title": "How I work",
