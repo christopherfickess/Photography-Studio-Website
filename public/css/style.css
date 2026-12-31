@@ -352,6 +352,19 @@ fx-wall { display: block; }
 /* thanks page */
 .thanks { display: grid; justify-items: start; gap: 1.25rem; min-height: 100svh; align-content: center; padding: 6rem var(--gutter); }
 
+/* the "page not found" page */
+.missing { position: relative; }
+.missing > p { max-width: 34rem; }
+.missing-code { color: var(--mauve); font-weight: 600; }
+.missing-fox { width: clamp(9rem, 24vw, 20rem); }
+.missing-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.missing-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 0.75rem; width: 100%; margin-top: 1.5rem; }
+.missing-links a { display: grid; height: 100%; padding: 1rem 1.25rem; border: 1px solid var(--line); background: var(--shade); text-decoration: none; }
+.missing-links a:hover { border-color: var(--bone); }
+.missing-links strong { font-weight: 600; }
+.missing-links span { color: var(--muted); }
+@media (min-width: 861px) { .missing-fox { position: absolute; top: 7rem; right: var(--gutter); } }
+
 /* footer: an oversized wordmark */
 .site-foot { padding: clamp(3rem, 6vw, 5rem) var(--gutter) 2rem; border-top: 1px solid var(--line); overflow: hidden; }
 .foot-mark { font-family: var(--script); font-size: clamp(5rem, 2rem + 17vw, 15rem); line-height: 1; color: transparent; -webkit-text-stroke: 1px var(--line); user-select: none; }
