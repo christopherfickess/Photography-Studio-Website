@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="How we protect your account and your booking, and what happens when one of those protections fails." />
+  <link rel="canonical" href="https://photography.starlight-dogfood.me/security/" />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#112019" />
+  <link rel="icon" href="../img/favicon.svg" type="image/svg+xml" />
+  <link rel="preload" href="../fonts/montserrat-regular.woff2" as="font" type="font/woff2" crossorigin />
+  <script src="../js/boot.js"></script>
+  <link rel="stylesheet" href="../css/style.css" />
+  <script type="module" src="../js/main.js"></script>
+  <title>How this site is protected | Fox & Fern Photography</title>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <aside class="demo-bar" aria-label="About this website"><p><strong>Demo website template.</strong> Not a real business.</p></aside>
+  <fx-header data-from="site"></fx-header>
+  <main id="main">
+    <!-- This page is public: say what is protected and why, but not exact limits, the admin page or Cloudflare rules.
+         It describes worker/, public/_headers and .github/workflows/, so change it when they do. -->
+    <article class="legal protection">
+      <h1>How this site is protected</h1>
+      <p>Fox &amp; Fern is a demo studio, but the protection is real. This is how it works, and what happens when part of it fails.</p>
+      <h2>Signing in</h2>
+      <ul>
+        <li><strong>Passkey or password.</strong> With a passkey, your fingerprint or face stays on your device and we hold only the public half of the key. There is no password to steal, and the passkey won't work on a look-alike site.</li>
+        <li><strong>A second step.</strong> You can add an authenticator app on top of either one. Each of its codes works only once.</li>
+        <li><strong>Scrambled, not stored.</strong> Passwords go through scrypt, a one-way scramble that is slow on purpose, so stolen data is expensive to guess from. Sign-ins, backup codes and reset links are kept only as one-way scrambles too.</li>
+        <li><strong>Proof again for big changes.</strong> Changing how you sign in, or deleting the account, needs a recent sign-in.</li>
+        <li><strong>A warning by email.</strong> A sign-in from a new device or a changed password sends an email to your confirmed address.</li>
+        <li><strong>No hints for strangers.</strong> A wrong password and an unknown username get the same answer. So does asking for a reset link, whether or not the account exists.</li>
+      </ul>
+      <h2>Bookings and payments</h2>
+      <p>Online payments are switched off on this demo, so a booking request never asks for money. This is how they work for a studio that turns them on:</p>
+      <ul>
+        <li><strong>Card details never reach the site.</strong> You pay on Stripe's own page.</li>
+        <li><strong>The site sets the price.</strong> It looks up the deposit itself, so changing the page in your browser doesn't change what you pay.</li>
+        <li><strong>Payment notices are checked.</strong> A date is only booked when Stripe's signature on the notice is right, so nobody can fake a payment.</li>
+        <li><strong>One date, one booking.</strong> If two people pick the same date at the same moment, only one can go on to pay.</li>
+        <li><strong>A private link for changes.</strong> The link in your confirmation email opens only your booking, and it can't be worked out from the date.</li>
+      </ul>
+      <h2>Slowing down abuse</h2>
+      <p>The booking form and the accounts limit how many requests one network can send, and refuse requests sent from other websites. Creating an account also needs Cloudflare's Turnstile, which tells people from bots. Account emails have limits too, so nobody can use the site to flood an inbox.</p>
+      <p>Wrong passwords are counted by account and by network. Too many pause password sign-in for a while. Passkeys and backup codes keep working, so someone else's guessing doesn't lock you out.</p>
+      <h2>What your browser is told to refuse</h2>
+      <p>The pages come with security headers, which are instructions for your browser.</p>
+      <ul>
+        <li><strong>Content-Security-Policy.</strong> Scripts, styles, fonts and images load only from this site, and code written into a page doesn't run. The one outside script you can meet is the Turnstile check, on the account page.</li>
+        <li><strong>Strict-Transport-Security.</strong> After your first visit, your browser refuses to open the site without encryption.</li>
+        <li><strong>X-Frame-Options.</strong> No site can show these pages inside its own to trick you into clicking something.</li>
+        <li><strong>Permissions-Policy.</strong> The site gives up access to your camera, microphone, location and other device features.</li>
+        <li><strong>X-Content-Type-Options.</strong> Browsers treat each file as the type we say it is, so a harmless-looking file can't run as a script.</li>
+        <li><strong>Referrer-Policy.</strong> When you follow a link to another site, it learns which site you came from, but not which page.</li>
+      </ul>
+      <h2>When something fails</h2>
+      <ul>
+        <li><strong>The bot check.</strong> New accounts wait until it is back. Nobody gets through unchecked, and existing accounts sign in as usual.</li>
+        <li><strong>The database.</strong> Signing in and the booking form stop, and the form says that your request wasn't sent. The gallery and the other pages are plain files, so they keep working.</li>
+        <li><strong>Emails to you.</strong> Your request still reaches us, and signing in still works. Backup codes cover a forgotten password.</li>
+        <li><strong>A test.</strong> Tests try to break these rules on every change, and again before it goes live. If one fails then, the version that is already live stays up.</li>
+      </ul>
+      <h2>A trade-off we chose</h2>
+      <p>A backup code gets you in without the authenticator app, because a lost phone usually takes the app with it. That makes each code as valuable as a key. The codes are long, random, shown once and work once, but please keep them somewhere safe.</p>
+      <h2>Your data</h2>
+      <p>The <a href="../privacy/">privacy page</a> lists what we keep and how to have it deleted. If you find a security problem, please <a href="../#contact">tell us</a>.</p>
+    </article>
+  </main>
+  <fx-footer data-from="site"></fx-footer>
+</body>
+</html>

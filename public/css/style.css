@@ -600,6 +600,8 @@ html.lightbox-open {
 .legal h2 { margin: 2rem 0 0.5rem; font-size: 1.35rem; }
 .legal p, .legal li { color: var(--muted); max-width: 42rem; }
 .legal ul { padding-left: 1.2rem; list-style: disc; }
+/* the page on how the site is protected */
+.legal.protection :is(p + p, p + ul, li + li) { margin-top: 0.6rem; }
 .legal-note { padding: 0.9rem 1rem; border: 1px solid var(--fox); color: var(--bone); background: rgba(217, 98, 43, 0.12); }
 .book-msg { min-height: 1.4em; margin-top: 0.6rem; color: var(--mauve); font-size: var(--t-sm); }
 .contact-form .btn-ghost { justify-self: start; margin-top: 0.75rem; }

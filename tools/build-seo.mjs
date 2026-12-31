@@ -60,7 +60,7 @@ html = prerender(prerender(html, "fx-header", SiteHeader, content.site), "fx-her
 writeFileSync(file, html);
 
 // The other pages for visitors carry a canonical link too.
-for (const path of ["/privacy/", "/terms/"]) {
+for (const path of ["/privacy/", "/security/", "/terms/"]) {
   const page = new URL(`../public${path}index.html`, import.meta.url);
   writeFileSync(page, readFileSync(page, "utf8").replace(/(<link rel="canonical" href=")[^"]*(")/, `$1${origin}${path}$2`));
 }
