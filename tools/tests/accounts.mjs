@@ -486,7 +486,7 @@ try {
     await page.fill("#name", "Pat Lee");
     await page.fill("#email", "pat@example.com");
     await page.fill("#message", "A walk by the lake");
-    await Promise.all([page.waitForURL("**/thanks/?saved=1"), page.click("text=Send request")]);
+    await Promise.all([page.waitForURL("**/thanks/?saved=1"), page.click("text=Send demo request")]);
     await page.locator(".thanks", { hasText: "in your account" }).waitFor();
     await page.goto(`${BASE}/account/`);
     await heading("Past requests");

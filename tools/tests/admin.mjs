@@ -141,7 +141,7 @@ try {
     await pat.page.fill("#date", asked);
     await pat.page.selectOption("#slot", "Golden hour");
     await pat.page.fill("#message", "A walk by the <b>lake</b>");
-    await Promise.all([pat.page.waitForURL("**/thanks/**"), pat.page.click("text=Send request")]);
+    await Promise.all([pat.page.waitForURL("**/thanks/**"), pat.page.click("text=Send demo request")]);
     await page.goto(`${BASE}/admin/#replies`);
     await page.click("[data-action=starter-0]");
     await status("Reply saved");

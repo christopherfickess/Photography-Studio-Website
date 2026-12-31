@@ -163,7 +163,7 @@ export class Booking {
     const pay = document.createElement("button");
     pay.type = "button";
     pay.className = "btn btn-ghost";
-    pay.textContent = "Reserve date with deposit";
+    pay.textContent = "Reserve date with deposit (demo)";
     pay.addEventListener("click", () => this.pay(pay));
     submit.after(pay);
     if (this.info.depositNote) {

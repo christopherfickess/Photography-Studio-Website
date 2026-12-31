@@ -333,6 +333,7 @@ fx-wall { display: block; }
 .contact-copy h2 { font-size: clamp(2.6rem, 1rem + 5.6vw, 6rem); }
 .contact-copy p { max-width: 26rem; margin-top: 1.5rem; color: var(--muted); font-size: var(--t-lg); line-height: 1.55; }
 .contact-form { display: grid; gap: 0.4rem; align-content: start; }
+.form-demo { padding: 0.8rem 1rem; background: var(--bone); color: var(--bg); line-height: 1.5; }
 .contact-form label { margin-top: 1.1rem; color: var(--muted); font-size: var(--t-sm); font-weight: 500; }
 .optional { font-weight: 400; }
 .contact-form input, .contact-form select, .contact-form textarea { width: 100%; padding: 0.6rem 0; border: 0; border-bottom: 1px solid #5b505e; border-radius: 0; background: transparent; color: var(--bone); font: inherit; }
