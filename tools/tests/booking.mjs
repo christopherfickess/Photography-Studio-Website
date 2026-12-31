@@ -52,7 +52,7 @@ try {
     const [home, missing] = await Promise.all(["/", "/nothing-here/"].map((path) => fetch(BASE + path)));
     assert.match(home.headers.get("content-security-policy"), /script-src 'self';/);
     assert.equal(missing.status, 404);
-    assert.match(await missing.text(), /Page not found/);
+    assert.match(await missing.text(), /Page not found[\s\S]*href="\/#gallery"/);
     ok("pages carry the security headers, and a wrong address gets the 404 page");
   }
 

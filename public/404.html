@@ -18,10 +18,21 @@
   <aside class="demo-bar" aria-label="About this website"><p><strong>Demo website template.</strong> Not a real business.</p></aside>
   <fx-header data-from="site"></fx-header>
   <main id="main">
-    <section class="thanks">
+    <section class="thanks missing">
+      <img class="missing-fox" src="/img/fox.webp" alt="" width="400" height="400" />
+      <p class="missing-code">Error 404</p>
       <h1>Page not found</h1>
-      <p>There is nothing at this address.</p>
-      <a class="btn" href="/">Back to the site</a>
+      <p>The address may have a typo, or the page may have moved. The fox can show you the way back.</p>
+      <div class="missing-actions">
+        <a class="btn" href="/">Back to the home page</a>
+        <a class="btn btn-ghost" href="/#gallery">See the gallery</a>
+      </div>
+      <ul class="missing-links" aria-label="Other pages">
+        <li><a href="/#about"><strong>About</strong><span>Who is behind the camera</span></a></li>
+        <li><a href="/#packages"><strong>Packages</strong><span>Sessions and what they cost</span></a></li>
+        <li><a href="/#faq"><strong>Questions</strong><span>Weather, travel and prints</span></a></li>
+        <li><a href="/#contact"><strong>Book a session</strong><span>Ask for a date</span></a></li>
+      </ul>
     </section>
   </main>
   <fx-footer data-from="site"></fx-footer>
