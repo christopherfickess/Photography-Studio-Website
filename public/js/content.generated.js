@@ -114,6 +114,10 @@ export default {
         "href": "privacy/"
       },
       {
+        "label": "Security",
+        "href": "security/"
+      },
+      {
         "label": "Terms",
         "href": "terms/"
       },

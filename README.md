@@ -208,7 +208,7 @@ public/                   the site, published as it is
   index.html              home: gallery, print preview, packages, booking form
   account/                customer accounts and their security settings
   manage/                 where a client moves, cancels or pays for a booking
-  thanks/, privacy/, terms/, 404.html
+  thanks/, privacy/, security/, terms/, 404.html
   admin/                  the admin page, and the content editor (Decap CMS) in editor/
   _headers                security headers, and how long browsers keep photos and fonts
   js/, css/, fonts/, img/
